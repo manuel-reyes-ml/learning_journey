@@ -6,6 +6,7 @@ Install:  uv add pydantic-settings
 from __future__ import annotations
 
 from functools import cache
+from typing import Literal
 
 from pydantic import SecretStr, ValidationError, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -51,6 +52,11 @@ class Settings(BaseSettings):
         "paragraphs, like a text message. No headings, bullet lists, bold, or tables "
         "unless the user asks for them."
     )
+
+    # In your settings: typed as Literal so Pylance accepts it in the TypedDict below.
+    #   "omitted"    -> user-facing app that doesn't show reasoning (fastest first text)
+    #   "summarized" -> app that shows reasoning, or dev/debug environments
+    thinking_display: Literal["summarized", "omitted"] = "summarized"
 
     @field_validator("anthropic_api_key")
     @classmethod
