@@ -6,7 +6,7 @@
     4. has the ability to execute those drop statements
 #}
 
-{% macro clean_stale_models(database=target.database, legacy_schemas=['analytics'], dry_run=true) %}
+{% macro clean_stale_models(database=target.database, legacy_schemas=['analytics', 'dbt_mreyes'], dry_run=true) %}
     {#- dbt parses first; only run queries at execution time -#}
     {% if not execute %}{{ return('') }}{% endif %}.
 
