@@ -6,31 +6,50 @@
     4. has the ability to execute those drop statements
 #}
 
-{% macro clean_stale_models(database=target.database, schema='analytics', days=7, dry_run=True) %}
+{% macro clean_stale_models(database=target.database, legacy_schemas=['analytics'], dry_run=true) %}
+    {#- dbt parses first; only run queries at execution time -#}
+    {% if not execute %}{{ return('') }}{% endif %}.
 
-    {% set prod_schemas = ['analytics', 'raw', 'staging', 'intermediate', 'marts'] %}
+    {#- 1. Schemas + relations dbt manages NOW (already resolved by generate_schema_name) -#}
+    {% set managed_schemas = [] %}
+    {% set keep_relations = [] %}
+    {% for node in graph.nodes.values()
+        if node.resource_type in ['model', 'seed', 'snapshot']
+        and node.config.materialized != 'ephemeral' %}{#- ephemeral = never built in the DB -#}
+        {% do managed_schemas.append(node.schema) %}
+        {% do keep_relations.append((node.schema ~ '.' ~ node.alias) | lower) %}
+    {% endfor %}
+
+    {#- 2. Never drop declared sources (raw data loaded outside dbt) -#}
+    {% for src in graph.sources.values() %}
+        {% do keep_relations.append((src.schema ~ '.' ~ src.identifier) | lower) %}
+    {% endfor %}
+
+    {% set schemas = (managed_schemas + legacy_schemas) | unique | list %}
+    {{ log('Schemas scanned: ' ~ schemas | join(', '), info=true) }}
+
     {% set get_drop_commands_query %}
+    {#- ACTUAL vs EXPECTED: let DuckDB find what exists but isn't expected -#}
         select
-            case
-                when table_type = 'VIEW'
-                    then table_type
-                else
-                    'TABLE'
-            end as drop_type,
-            'DROP ' || drop_type || ' {{ database | upper }}.' || table_schema || '.' || table_name || ';'
+            case when table_type = 'VIEW' then 'VIEW' else 'TABLE' end as drop_type,
+            'DROP ' || drop_type || ' IF EXISTS "' || table_catalog || '"."'
+            || table_schema || '"."' || table_name || '";' as drop_sql
         from information_schema.tables
         where table_catalog = '{{ database }}'
-        and table_schema in {{ prod_schemas if schema == 'analytics' }}
+        and table_schema in ('{{ schemas | join("', '") }}')
+        and lower(table_schema || '.' || table_name)
+            not in ('{{ keep_relations | join("', '") }}')
+        order by drop_type desc  -- views first, then tables
     {% endset %}
 
-    {{ log('\nGenerating cleanup queries...\n', info=True) }}
-    {% set drop_queries = run_query(get_drop_commands_query).columns[1].values() %}
-
+    {{ log('\nGenerating cleanup queries...\n', info=true) }}
+    {% set drop_queries = run_query(get_drop_commands_query).columns['drop_sql'].values() %}
+    {% if drop_queries | length == 0 %}{{ log('No stale objects found.', info=true) }}{% endif %}
     {% for query in drop_queries %}
         {% if dry_run %}
-            {{ log(query, info=True) }}
+            {{ log('[dry run] ' ~ query, info=true) }}
         {% else %}
-            {{ log('Dropping object with command: ' ~ query, info=True) }}
+            {{ log('Dropping: ' ~ query, info=true) }}
             {% do run_query(query) %}
         {% endif %}
     {% endfor %}
@@ -43,3 +62,16 @@
 
 -- table_catalog is the name of the database containing the table, so this is how you scope
 -- the results to market.
+
+-- In dbt, the execute variable is a boolean context variable (True or False) that indicates
+-- whether dbt is currently running in execution mode rather than parse mode.
+-- It prevents database queries inside Jinja (like run_query or dbt_utils.get_column_values)
+-- from firing while dbt is just parsing your project to build the dependency graph (DAG).
+
+-- Every time you run a dbt command (like dbt run, dbt build, or dbt compile), dbt goes
+-- through two distinct stages:
+--  1. Parse Phase (execute == False): dbt reads all your SQL and YAML files, renders the
+--    Jinja, and maps out ref() and source() calls to build the DAG. No queries are supposed
+--    to hit your data warehouse yet.
+--  2. Execute Phase (execute == True): dbt actually runs the compiled SQL against your warehouse
+--     in the order determined by the DAG.
