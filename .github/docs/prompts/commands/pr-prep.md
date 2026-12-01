@@ -5,7 +5,7 @@ All context you need has already been injected above this text by
 
 **Do not attempt to load any of it yourself.** This body contains no `!` blocks and no
 `@` references by design: command-template substitution is single-pass, so either would
-arrive as literal text and silently never run (ADR-0001).
+arrive as literal text and silently never run (ADR-003, `command-context-loading`).
 
 **Check the context first.** If a block above is missing, empty, or shows a line
 beginning `CONTEXT_ERROR`, **STOP and report which one**. Do not infer, reconstruct, or
@@ -28,8 +28,13 @@ order. The `APPROVED LABELS` block is the only permitted label source.
   accurate. Read the `ADR / ARCHITECTURE CHANGES` block; if it is empty and the diff
   contains a real rejected alternative, say so.
 - **Acceptance Criteria** — observable outcomes mirrored from the Issue
-- **Validation** — the uv-native commands from the template, with pasted results
-- **Reproducibility & environment** — `uv.lock` in sync, seeds, config
+- **Validation** — the uv-native commands from the template, with pasted results. The lock
+  check is `uv sync --locked` (or `uv lock --check`). If the `PR TEMPLATE` block shows
+  `uv sync --frozen` with "fails if uv.lock is stale", write `--locked` and flag the
+  template line: `--frozen` never checks staleness (CORRECTION 65)
+- **Reproducibility & environment** — `uv.lock` in sync, seeds, config; for a change that
+  produces a published number, the `run_id` / `runs/<run_id>/manifest.json` it came from
+  (leave `<TODO: run_id>` if the diff shows none)
 - **Security & data hygiene** — the template's checklist
 - **Risks / Edge Cases** — risk, edge cases covered, rollback
 - **Reviewer Notes** — the 2–3 things most likely to be wrong

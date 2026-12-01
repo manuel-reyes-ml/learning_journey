@@ -19,8 +19,11 @@ paths:
 # AI SDK Patterns (2026 Production)
 
 > Scoped rules for AI integration modules. Auto-attached when editing `src/ai/` files.
-> Applies to: **DataVault, PolicyPulse, Crucible, FormSense, AFC** (leads + supporting)
-> and to ODI / StreamSmart if and when they leave backlog.
+> Applies to the four flagships **DataVault, PolicyPulse, Crucible, PostCheck** and the
+> supporting **FormSense, AFC** (CORRECTION 33), and to ODI / StreamSmart if and when they
+> leave backlog.
+> Reviewed Nov 2026: PostCheck taxonomy, native structured outputs (`messages.parse`),
+> one retry layer per call, a streaming/guardrail boundary, and the OWASP 2026 lists.
 >
 > This file is the **canonical source for Pydantic model design** — do not duplicate
 > those rules elsewhere.
@@ -46,7 +49,9 @@ src/ai/
    (`qwen3.5`) and never leaves the machine. **Anthropic SDK is the primary cloud provider**;
    OpenRouter (DeepSeek/MiniMax) for bulk agentic work. Free/training-eligible tiers (e.g. the
    free Gemini tier) are **never** used for sensitive data. Provider is swapped via config —
-   zero code changes.
+   zero code changes. Project-recorded substrates extend this list, not replace it:
+   **Azure OpenAI via Microsoft Foundry** is PostCheck's third named substrate (ADR-009),
+   and AFC's cross-judge is the **paid** Gemini API (scope §6.7).
 2. **Structured outputs** — Every LLM response validated through Pydantic v2 models
 3. **Guardrails first** — Query validation before sending; response sanitization before displaying
 4. **Observability built-in** — Token usage, cost, latency logged per query from Day 1
@@ -69,8 +74,21 @@ in ADRs, and in the README.
 
 - **FormSense** and **PolicyPulse** are *agentic workflows* — fixed paths, deterministic
   tool sequences. Do not describe them as agents.
-- **AFC** uses agentic retrieval over a knowledge graph.
+- **PostCheck** is an *agentic workflow* with a **deterministic-first** core: a Layer-1 rule
+  engine decides everything it can (≥ 65% of findings, alarmed below), and the LLM is
+  confined to the bounded residual (scope ADR-002). It is **read-only and advisory**: it
+  never keys, posts, reverses or contacts anyone, and an IGO verdict is a recommendation to
+  a human, never an authorization (C33 §4).
+- **AFC** S1 is *read-only pipelines* (faithfulness benchmark + event-study backtest + ML
+  meta-labeling, C47); agentic retrieval over a knowledge graph arrives in S3.
 - **Crucible's live execution path is the only tier with an irreversibility gate.**
+
+### Deterministic first, LLM on the residual
+Where a rule can decide, a rule decides. Arithmetic, date math, code lookups and
+exact-match reconciliation never go to a model: non-determinism in an arithmetic check
+is a defect, not a feature. Measure the split (the Layer-1 share) and report it. This is
+also what the README label means (`architecture-docs.mdc`): **AI-powered** when the model
+does the core job, **AI-assisted** when a deterministic core decides.
 
 ### 🔴 Crucible live-path invariant (non-negotiable)
 
@@ -90,20 +108,48 @@ runtime flag.
 ## 📦 Pydantic Structured Outputs
 
 ```python
-from pydantic import BaseModel, Field
 from typing import Literal
 
-class QueryResponse(BaseModel):
-    """Structured output for every AI query."""
-    answer: str = Field(..., description="Natural language answer to the user's question")
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class LLMAnswer(BaseModel):
+    """What the MODEL returns — the schema sent as the structured-output format."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    answer: str = Field(
+        ..., description="Natural language answer to the user's question"
+    )
     generated_code: str = Field(default="", description="Generated code shown to user")
-    chart_type: str | None = Field(default=None, description="bar, line, pie, or None")
+    chart_type: Literal["bar", "line", "pie"] | None = Field(
+        default=None, description="Chart to render, or null"
+    )
     confidence: Literal["high", "medium", "low"] = Field(
         ..., description="Model confidence in the answer"
     )
+
+
+class QueryResponse(LLMAnswer):
+    """What OUR CODE returns — the model's answer plus fields we measure ourselves."""
+
     tokens_used: int = Field(..., ge=0, description="Total tokens consumed")
     latency_ms: float = Field(..., ge=0.0, description="Response latency in ms")
 ```
+
+> **Two models, on purpose.** If `tokens_used` / `latency_ms` sit in the schema you send
+> to the model, the model *invents* them. The model fills `LLMAnswer`; the provider layer
+> measures usage and latency and builds `QueryResponse` from both.
+
+### Native structured outputs (2026)
+- **Anthropic:** `client.messages.parse(model=..., max_tokens=..., messages=..., output_format=LLMAnswer)`
+  returns `response.parsed_output` (GA; sent as `output_config.format`). Use nested models,
+  not `dict` fields: a `dict` goes over as an object with empty `properties`, so the model
+  can only answer `{}`.
+- **Ollama:** `format=LLMAnswer.model_json_schema()`, then `LLMAnswer.model_validate_json(...)`.
+- **Either way, validate again at our boundary** (`model_validate*`). Native constrained
+  decoding is a provider feature. Our Pydantic check is what keeps the layer
+  provider-agnostic, and it's what the guardrail pipeline counts on.
 
 ### Rules
 - ✅ Use `Field()` with `description=` — doubles as LLM JSON schema documentation
@@ -142,9 +188,21 @@ BLOCKED_OPERATIONS = ["DELETE", "UPDATE", "INSERT", "DROP", "os.", "subprocess"]
 
 ### Rules
 - PII scan runs on EVERY AI response before display — no exceptions
+- **No raw token streaming to a display.** A streamed response reaches the screen before
+  the scan can run. Stream into a buffer, scan and validate, then render. If streaming UX
+  is required, scan per sentence and hold anything unscanned (see `streamlit-patterns.mdc`).
 - Query validation runs BEFORE sending to LLM — reject dangerous queries early
+- **Retrieved documents and tool outputs are untrusted input** (indirect prompt
+  injection). They are data in a delimited block, never instructions. A tool result can
+  never widen what the agent may do next.
+- **Least agency.** Expose the narrowest tool set that does the job. MCP servers ship
+  **read tools only** until an approval-gated write exists (PostCheck: "read tools now;
+  approval-gated writes never"). Mark them with the read-only tool annotation.
 - Test coverage on guardrail functions must be >90%
 - Log blocked queries and reasons (but never log PII itself)
+- Review against the **OWASP Top 10 for LLM Applications (2026 edition)** and the **OWASP Top
+  10 for Agentic Applications** (Dec 2025) when a project adds RAG, tools or autonomy.
+  Write the threat model down as an ADR, with the items not mitigated listed.
 
 > **This is Layer 3 of the defense-in-depth model** and is distinct from the log
 > redaction processor in `observability.mdc` (Layer 1). Both exist deliberately;
@@ -166,22 +224,25 @@ import structlog
 
 log = structlog.stdlib.get_logger(__name__)
 
+# ✅ Bind FIRST, once per query — every downstream line (including the SDK's own httpx
+# logs and stamina's retry events) inherits query_id, so one filter rebuilds the call.
+structlog.contextvars.clear_contextvars()
+structlog.contextvars.bind_contextvars(query_id=query_id, provider=provider_name)
+
 # ✅ Log per-query metrics (provider/model come from config — never hardcoded).
 # Kwargs, not extra={} — see observability.mdc § Structured Logging.
 log.info(
     "ai_query_completed",
-    provider=provider_name,           # e.g. "ollama", "anthropic", "openrouter"
-    model=model_name,                 # e.g. "qwen3.5", "claude-sonnet-4-6"
-    tokens_used=usage.total_tokens,
+    model_requested=model_name,       # from settings, e.g. "qwen3.5", "claude-sonnet-5-5"
+    model=response.model,             # the exact id that answered — record THIS (AFC)
+    input_tokens=usage.input_tokens,
+    output_tokens=usage.output_tokens,
+    cache_read_tokens=usage.cache_read_input_tokens or 0,       # prompt-cache hits
+    cache_write_tokens=usage.cache_creation_input_tokens or 0,  # cache writes (priced higher)
     latency_ms=elapsed_ms,
-    estimated_cost=cost,              # 0.0 for local Ollama
+    cost_usd=cost,                    # 0.0 for local Ollama; also charged to RunBudget
     guardrail_triggered=False,
 )
-
-# ✅ Bind once per query — every downstream line (including the SDK's own httpx
-# logs) inherits query_id, so one filter reconstructs the whole call.
-structlog.contextvars.clear_contextvars()
-structlog.contextvars.bind_contextvars(query_id=query_id, provider=provider_name)
 ```
 
 ### Canonical event names (stable — renaming breaks dashboards)
@@ -199,17 +260,27 @@ structlog.contextvars.bind_contextvars(query_id=query_id, provider=provider_name
 ### Retries on provider calls
 
 ```python
+import anthropic
 import stamina
 
-# Retry transient transport/rate-limit failures only. Never retry a schema
-# validation failure — a malformed response will be malformed again.
-@stamina.retry(on=(httpx.HTTPError, RateLimitError), attempts=3, timeout=60.0)
-def _call_provider(prompt: str) -> ProviderResponse:
+# The SDK raises its own exceptions, not httpx's. OverloadedError (529) subclasses
+# InternalServerError and APITimeoutError subclasses APIConnectionError (verified on
+# anthropic 2.12). Never retry BadRequestError / AuthenticationError / ValidationError.
+TRANSIENT = (anthropic.RateLimitError, anthropic.APIConnectionError, anthropic.InternalServerError)
+
+# Built with max_retries=0 — stamina is the ONE retry layer (observability.mdc).
+@stamina.retry(on=TRANSIENT, attempts=3, timeout=60.0)
+def _call_provider(request_id: str, messages: list[dict]) -> anthropic.types.Message:
     ...
 ```
 
 Because `stamina` detects `structlog`, each scheduled retry is logged automatically
-with its own structured event — retry storms become visible without extra code.
+with its own structured event — retry storms become visible without extra code. That
+event includes the call's arguments, which is why `_call_provider` takes an id and the
+already-guarded message list, never a raw participant record.
+
+> A 429 caused by a **spend limit** does not clear by waiting. The `timeout=` cap is what
+> stops it from burning the window. Report it as `ai_query_failed` with `reason`.
 
 > **SDK currency (2026):** if a project uses Gemini for *public* data, use the unified
 > `google-genai` client (`from google import genai; client = genai.Client()`), not the
@@ -219,14 +290,168 @@ with its own structured event — retry storms become visible without extra code
 
 ### Rules
 - Every AI call logs: provider, model, tokens, latency, cost, guardrail status
-- AI logs are **derived, not separate** — emit to stdout like everything else and filter
-  on `logger` / event name downstream. A second file handler duplicates and interleaves.
+- AI logs are **derived, not separate** — they go through the one logging pipeline
+  (console on stderr, `--log-file` JSONL) and are filtered on `logger` / event name
+  downstream. A second file handler duplicates and interleaves.
+- **Record the exact model id per call** (`response.model`), not only the alias you asked
+  for — aliases move to new snapshots. The run manifest's `models` map holds the same ids.
 - **Cost is a first-class metric, not a nice-to-have** — it feeds the README's ② Cost
   section directly (see `architecture-docs.mdc`). Track cost-per-query from day one.
 - Cost estimation uses published API pricing (update when rates change)
+- **Cost mechanisms worth naming in ② Cost:** prompt caching (a stable system prompt and
+  context placed first; measured through the cache-token fields above), the Batch API for
+  offline eval and backfills, model routing (a small model for classification, a large one
+  for adjudication), and the response cache keyed by content hash (AFC §6.7)
 - Surface metrics in the Streamlit sidebar for transparency
 - **Never log prompt or completion bodies at INFO.** Log shape and identifiers — token
   counts, hashes, ids. Bodies at DEBUG only, and the redaction processor still applies.
+
+### Sampling parameters and reproducibility (Claude API 2026-10-21)
+
+Anthropic's API version **2026-10-21** — sent by default from `anthropic` 2.0 — **removed
+`temperature`, `top_p` and `top_k`** from the Messages API: sending any of them is a 400
+for every model, and the SDK types no longer accept them (verified on 2.12:
+`TypeError: … unexpected keyword argument 'temperature'`). The same release moved the
+API key to the `Authorization` header.
+
+- **"Temperature 0" is not a reproducibility control for Claude any more.** Determinism
+  comes from the **content-addressed response cache** + the run manifest
+  (`provenance.mdc`): same inputs → same cache key → byte-identical replay.
+- Keep `temperature=0` only where the provider still accepts it (Ollama, Gemini, OpenAI
+  chat models). AFC's wording — "temperature 0 *where the provider supports it*" — is
+  exactly right; put the provider's sampling settings into the cache key.
+- Shape the output with the prompt and structured outputs (`output_config.format` /
+  `messages.parse`), and use `output_config.effort` where a model supports it.
+- Do not pin the old `anthropic-version: 2023-06-01` header to keep `temperature` — that
+  trades a removed control for a frozen API surface.
+
+### Per-run budget cap
+
+A run stops *before* the call that could overspend, not after the bill (AFC scope: "per-run
+budget cap"). Reserve a worst-case estimate before each call, charge the real cost after.
+
+```python
+# src/ai/budget.py — a hard spending cap per run (AFC: "per-run budget cap").
+from __future__ import annotations
+
+import threading
+from dataclasses import dataclass, field
+from typing import ClassVar
+
+import structlog
+
+from src.errors import AppError, ExitCode
+
+log = structlog.stdlib.get_logger(__name__)
+
+
+class BudgetExceededError(AppError):
+    code: ClassVar[str] = "budget-exceeded"
+    exit_code: ClassVar[ExitCode] = ExitCode.FAILURE
+
+
+@dataclass
+class RunBudget:
+    """Check BEFORE each call with a worst-case estimate; charge AFTER with real usage."""
+
+    cap_usd: float
+    spent_usd: float = 0.0
+    _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
+
+    def reserve(self, worst_case_usd: float) -> None:
+        with self._lock:
+            if self.spent_usd + worst_case_usd > self.cap_usd:
+                raise BudgetExceededError(
+                    f"next call could exceed the ${self.cap_usd:.2f} run budget",
+                    hint="raise APP_RUN_BUDGET_USD, or rerun: cached answers cost nothing",
+                    details={"spent_usd": round(self.spent_usd, 4)},
+                )
+
+    def charge(self, cost_usd: float) -> None:
+        with self._lock:
+            self.spent_usd += cost_usd
+        log.debug("budget_charged", cost_usd=cost_usd, spent_usd=round(self.spent_usd, 6))
+
+
+def worst_case_cost(
+    input_tokens: int, max_tokens: int, *, in_per_mtok: float, out_per_mtok: float
+) -> float:
+    """Upper bound before the call: every allowed output token is generated."""
+    return (input_tokens * in_per_mtok + max_tokens * out_per_mtok) / 1_000_000
+```
+
+- `BudgetExceededError` is an `AppError`: the CLI prints `error[budget-exceeded]` with the
+  hint, the JSONL file gets the event, and the manifest's `cost_usd` records what was spent.
+- The cap comes from settings (`APP_RUN_BUDGET_USD`), never a literal in code.
+- Cached answers are never charged — a rerun after a budget stop resumes from the cache.
+
+---
+
+## 🔌 MCP Servers — read tools first (FastMCP)
+
+PostCheck and PolicyPulse expose results to agents over MCP. **Read tools only** until an
+approval-gated write exists. Verified Nov 30 2026 on FastMCP 4.2.6 (mcp 2.3).
+
+```python
+# src/ai/mcp_server.py — read tools only (PostCheck / PolicyPulse).
+from __future__ import annotations
+
+from typing import Literal
+
+from fastmcp import FastMCP
+from pydantic import BaseModel
+
+mcp = FastMCP("postcheck")
+
+
+class ReviewReport(BaseModel):
+    packet_id: str
+    verdict: Literal["IGO", "NIGO", "ESCALATE"]
+    rule_pack_version: str
+
+
+_REPORTS = {"P-001": ReviewReport(packet_id="P-001", verdict="IGO", rule_pack_version="2026.11")}
+
+
+@mcp.tool(annotations={"readOnlyHint": True, "openWorldHint": False})
+def get_review_report(packet_id: str) -> ReviewReport:
+    """Return the finished review report for one packet. Read-only."""
+    return _REPORTS[packet_id]
+```
+
+```python
+# tests/test_mcp_server.py — in-memory client: no subprocess, no network, no port
+from __future__ import annotations
+
+from fastmcp import Client
+
+from src.ai.mcp_server import mcp
+
+
+async def test_mcp_tool_is_read_only_and_returns_structured_content() -> None:
+    async with Client(mcp) as client:
+        tools = {tool.name: tool for tool in await client.list_tools()}
+        assert tools["get_review_report"].annotations.readOnlyHint is True
+        result = await client.call_tool("get_review_report", {"packet_id": "P-001"})
+    assert result.structured_content == {
+        "packet_id": "P-001",
+        "verdict": "IGO",
+        "rule_pack_version": "2026.11",
+    }
+```
+
+- **`readOnlyHint: True`** tells clients the tool changes nothing, so hosts can run it
+  without a confirmation prompt; `openWorldHint: False` says it touches only our data.
+  Annotations are hints, not enforcement — the tool must actually be read-only.
+- **A Pydantic return type** gives the tool an output schema and `structured_content`, so
+  the agent receives typed fields, not prose to re-parse.
+- Async tests need `pytest-asyncio` with `asyncio_mode = "auto"` (and
+  `asyncio_default_fixture_loop_scope = "function"`) in `[tool.pytest.ini_options]`.
+- **stdio servers must never write to stdout** — stdout *is* the protocol channel. Our
+  logging already goes to stderr (`observability.mdc`); never use `cli.out` or `print()`
+  in a server module.
+- Return ids, verdicts and versions — never participant fields. The same guardrails and
+  `scrub()` apply to tool output as to any display boundary.
 
 ---
 
@@ -263,8 +488,9 @@ class AIProvider:
 - **The fallback is always local, never cloud.** A misconfigured provider must fail
   closed toward privacy.
 - Retries via `stamina` — capped attempts AND total time, jittered backoff, transient
-  errors only (never on `ValidationError`)
-- Timeout: `settings.request_timeout_s`, 30 seconds default
+  errors only (never on `ValidationError`). SDK clients built with `max_retries=0`.
+- Timeout: `settings.request_timeout_s`, 30 seconds default — passed to the SDK client too
+  (the Anthropic SDK's own default read timeout is 600 s)
 - API keys typed `SecretStr`; unwrapped only at the client constructor
 - Fallback: if primary provider fails, try secondary — **within the same privacy tier**
 
@@ -278,10 +504,16 @@ class AIProvider:
 - [ ] Token/cost/latency logged per query via structlog kwargs (not `extra={}`)
 - [ ] `query_id` bound to contextvars so SDK/httpx logs correlate
 - [ ] No prompt/completion bodies logged at INFO
-- [ ] Provider retries use `stamina`; schema failures are NOT retried
+- [ ] Provider retries use `stamina`; schema failures are NOT retried; SDK `max_retries=0`
+- [ ] Model-filled schema (`LLMAnswer`) carries no measured fields (tokens, latency)
+- [ ] No raw streaming to a display; retrieved text / tool output treated as data
 - [ ] Provider switchable via config, fallback is local (not hardcoded, not cloud)
 - [ ] Workflow vs agent classified explicitly in the ADR and README
 - [ ] Any irreversible action path has human sign-off **and** a kill-switch
+- [ ] No `temperature` / `top_p` / `top_k` sent to Claude (API 2026-10-21); reproducibility via the response cache
+- [ ] Exact model id (`response.model`) logged per call and recorded in the run manifest
+- [ ] Per-run budget cap from settings; `BudgetExceededError` raised before overspending
+- [ ] MCP tools are read-only, annotated, return Pydantic models, tested with the in-memory `Client`
 - [ ] Disclaimer injected on every AI response
 - [ ] Guardrail functions have >90% test coverage
 - [ ] App degrades gracefully without API key

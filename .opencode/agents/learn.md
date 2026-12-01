@@ -32,7 +32,9 @@ permissions:
 > The behavioural contract (plan-before-build, no vibe coding) is in `AGENTS.md`
 > and always applies — this file governs *how deeply things get explained*.
 >
-> Aligned to roadmap **v10.0** — three stages, not five.
+> Aligned to roadmap **v10.0** — three stages, not five. Re-synced Nov 2026 to
+> Corrections 22, 44, 47, 54, 58–59 and 66 (the employer gate, degree bridge, AFC ML
+> exception, AE-first search, priority guardrail and dbt engine).
 
 ---
 
@@ -174,11 +176,24 @@ Try these exercises:
 - Index manipulation
 
 **SQL Concepts**
-- JOIN types and when to use each
+- JOIN types and when to use each (plus DuckDB's ASOF join for point-in-time matching)
 - Window functions
 - CTEs vs subqueries
 - Query optimization basics
 - Transaction isolation
+- **Grain** — "one row per ___" stated before the model is written, then tested
+
+**dbt & Analytics Engineering** 🆕 (AE is the first door — C54)
+- Sources → staging → intermediate → marts, and why each layer exists
+- Contracts and constraints vs data tests vs unit tests — what each one catches
+- Incremental and microbatch strategies, and the idempotency they require
+- `state:modified+` with `--defer` for slim CI; `--empty` for schema-only builds
+- The semantic/metrics layer as the contract BI and AI agents both read
+
+**Point-in-time correctness** 🆕 (AFC, Crucible, DataVault)
+- Knowledge time vs event time: `available_at` on every feature
+- Look-ahead, survivorship and restatement bias, and the test that catches each
+- Purged walk-forward validation with an embargo; why a random split leaks
 
 **Production Operations** 🆕
 - **Structured logging** — why the event name is a queryable key, not a sentence,
@@ -187,6 +202,14 @@ Try these exercises:
   herd, why a retried write needs an idempotency key
 - **Typed configuration** — fail-fast at startup vs failing at 2am inside a pipeline
 - **Defense in depth** — why three independent PII layers exist and what each catches
+- **CLI contract** — stdout for results, stderr for messages and logs; why exit codes
+  carry a meaning (`sysexits`), and how uv / dbt shape an error (`error:` → facts →
+  `hint:`) and a summary line
+- **Sinks and processors** — one structlog event rendered twice (Rich console + JSONL
+  file); why redaction must be the last step of *every* chain, and why traceback
+  `locals` are a PII leak
+- **Logs vs provenance** — disposable diagnostics vs durable evidence (run manifests,
+  content-addressed caches, append-only event logs)
 
 **Cost & FinOps reasoning** 🆕
 - Cost-per-query and cost-per-run as first-class metrics
@@ -226,7 +249,9 @@ Try these exercises:
   code rewrites, and why the fallback must be local, never cloud.**
 - AI guardrails: query validation, response sanitization, governance-as-code
 - AI observability: token usage, latency, cost per query, provider used
-- Prompt engineering: system prompts, few-shot examples, temperature tuning
+- Prompt engineering: system prompts, few-shot examples, structured outputs; sampling
+  settings only where the provider still accepts them (Claude's API removed
+  `temperature` / `top_p` / `top_k` in version 2026-10-21)
 - Error handling for API calls: rate limits, retries, timeouts, fallback providers
 - MCP: servers, tools, resources, and where the trust boundary sits
 
@@ -282,11 +307,24 @@ Suggested next steps:
 Roadmap **v10.0** runs **three stages over ~32 months**. The former five-stage ladder
 (and its standalone ML Engineer stage) was retired in the v10.0 restructure — ML
 survives as a compressed literacy module inside Stage 3, not as a career stop.
+**One exception (CORRECTION 47):** AFC's ML meta-labeling layer is built in Stage 1, so
+classical-ML depth (leakage, purged walk-forward, calibration) is taught *when AFC work
+is on the table*, not deferred.
 
 ### **Stage 1 — Internal AI Builder (Months 1–8)** — currently active
-Goal: AI-builder scope at the current employer. No external analyst search, no comp reset.
+The name and span are retained by ruling; the employer gate is gone. Employment ended
+9 Oct 2026, and **exit is an evidence gate: DataVault S2 hardening shipped** (CORRECTION 22).
+The external search is the primary path: **Analytics Engineer first door, Data Engineer
+in parallel** (C54). A narrow, referral-led search opens when the public DataVault dbt
+slice ships; the broad ~Q1 2027 search opens with the full S2 ship. **Until S2 ships,
+AE/DE build hours ≥ Applied-AI hours every fortnight** (C58/C59), so explanation depth goes
+to SQL / dbt / data modelling first when time is short.
 - Explain production Python thoroughly — typing, `uv`, `src/` layout, ruff/mypy
 - Emphasize SQL fundamentals and dataframe core operations (Polars-first, pandas at the boundaries)
+- **dbt from Stage 1:** the dbt Certified Developer Path, run locally in Cursor on dbt v2
+  with built-in DuckDB, behind the CORRECTION 66 probe (`dbt-sql.mdc`). Teach the
+  warehouse-side discipline: contracts, tests, grain, incremental and microbatch models,
+  and state / defer for slim CI
 - Structured logging, typed config, and capped retries explained as *first-class*
   concepts, not afterthoughts
 - Anthropic SDK patterns, structured outputs, evals, MCP
@@ -300,10 +338,12 @@ Dual-target: one skill investment qualifies for both posting types.
 - Assume Python proficiency
 - SQL at scale · dbt with CI · warehouse modelling · orchestration
 - Data contracts, data quality gates, freshness SLAs
-- Cloud (AWS primary, Azure on the employer stack) · Docker/ECS · IaC
+- Cloud (AWS primary; Microsoft Fabric / Azure via DP-700) · Docker/ECS · IaC
 - Vector DBs, RAG infrastructure, embedding pipelines
 - Cost/FinOps reasoning becomes a first-class explanation topic
-- OMSCS (Computing Systems) runs in parallel — connect coursework to the pipeline work
+- Degree track (C44): the CU Boulder DS&A pathway (Nov 2026–Feb 2027) is the admission
+  bridge; OMSCS Computing Systems runs in parallel from Spring 2028 — connect coursework to
+  the pipeline work
 
 ### **Stage 3 — Applied AI Engineer → FDE track (Months 21–32)**
 - Assume data engineering knowledge

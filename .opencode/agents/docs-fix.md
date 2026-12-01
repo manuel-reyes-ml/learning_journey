@@ -69,6 +69,10 @@ permissions:
 >
 > These are documentation discipline on work already being built — net-zero cost,
 > and the artifact a reviewer can interrogate line by line.
+>
+> Reviewed Nov 2026: MADR 4.0 skeleton, four flagships (PostCheck, CORRECTION 33),
+> Structurizr vNext (the CLI and Lite are end-of-life), and the AI-powered / AI-assisted
+> title rule.
 
 ---
 
@@ -99,6 +103,13 @@ rejected alternative *is the content* — a decision with no alternative is just
 Standing examples from this portfolio:
 - `structlog` + `ProcessorFormatter` over the three other stdlib-integration
   strategies (see `observability.mdc` for the reasoning to record)
+- **Output channels:** console logs on stderr via Rich + opt-in JSONL file + explicit
+  `LOG_FORMAT=json`, over "log to stdout" and "JSON when not a TTY" — the rejected
+  alternatives are in `observability.mdc`; `argparse` over Typer; the green success line
+  on stdout (dbt) over stderr (uv), and the coloured traceback only behind `--traceback`
+  (`cli-patterns.mdc`, decisions D9/D10)
+- **Reproducibility without `temperature`:** content-addressed response cache + run
+  manifest, since Claude's API 2026-10-21 removed sampling parameters
 - GraphRAG hybrid over pure-vector retrieval
 - Human-in-the-loop on every write in the DataVault Analyst layer
 - LLM-behind-the-Wall in Crucible; kill-switch on the live execution path
@@ -110,14 +121,27 @@ Standing examples from this portfolio:
   decision; a speed number on a small dataset is not
 - Regulatory constraints that **shaped the design** — for a regulated system this is
   the genuinely scarce signal, and it is itself an ADR topic
+- **PostCheck:** deterministic block parsing over LLM table reading; deterministic rules
+  first with the LLM on the residual; false-NIGO precision (not accuracy) as the gate
+- **dbt engine of record:** dbt v2 (built-in DuckDB) over dbt Core 1.12 + dbt-duckdb,
+  behind the CORRECTION 66 probe — the DataVault engine ADR owes this amendment
+- **Agent/LLM threat model** once a project adds RAG, tools or autonomy — the OWASP items
+  mitigated and the ones accepted (`ai-sdk-patterns.mdc`)
 
-### Minimal MADR skeleton
+### Minimal MADR skeleton (MADR 4.0)
+
+MADR 4.0 moved the metadata into YAML front matter, renamed *Deciders* to
+**decision-makers**, folded *Consequences* under the outcome, and added **Confirmation**:
+how you will know the decision holds. Confirmation is the part a reviewer probes.
+
 ```markdown
-# 0007. Use structlog with ProcessorFormatter for all logging
+---
+status: accepted            # proposed | accepted | rejected | deprecated | superseded by ADR-00NN
+date: 2026-07-15
+decision-makers: [Manuel Reyes]
+---
 
-- Status: accepted
-- Date: 2026-07-15
-- Deciders: Manuel Reyes
+# Use structlog with ProcessorFormatter for all logging
 
 ## Context and Problem Statement
 Third-party libraries (httpx, Anthropic SDK, Neo4j) emit stdlib log records that
@@ -132,11 +156,20 @@ bypass any structlog-only configuration, leaving PII unredacted and formats mixe
 Chosen: option 3 — the only strategy that renders foreign records through our own
 processor chain, making the redaction processor an unbypassable choke point.
 
-## Consequences
+### Consequences
 - Good: one format, one config, one redaction point; third-party logs are covered
 - Bad: `render_to_log_kwargs()` becomes incompatible and must never be combined
-- Neutral: requires `foreign_pre_chain` to be kept in sync with SHARED_PROCESSORS
+- Neutral: redaction must stay the last processor before the renderer — anywhere
+  earlier, later processors re-introduce raw text
+
+### Confirmation
+`test_pii_never_reaches_rendered_output` renders %-args, a traceback and a third-party
+`extra=` payload through the real chain and asserts no SSN survives. It runs in CI.
 ```
+
+> The file name carries the number (`0007-use-structlog-processorformatter.md`), the
+> heading carries the title. Keep the number in one place so a renumbering is a rename,
+> not an edit to the record.
 
 ---
 
@@ -145,7 +178,7 @@ processor chain, making the redaction processor an unbypassable choke point.
 | Level | Scope | Applies to |
 |---|---|---|
 | **Level 1 — Context** | The system as one box, with its users and external systems | **Every project** |
-| **Level 2 — Container** | Deployable units (API, worker, vector store, warehouse, MCP server) and how they communicate | **The three lead flagships** |
+| **Level 2 — Container** | Deployable units (API, worker, vector store, warehouse, MCP server) and how they communicate | **The four flagships** — DataVault, PolicyPulse, Crucible, PostCheck (C33) |
 
 The C4 views sit *alongside* the existing Mermaid diagram, which remains the
 component/flow view.
@@ -165,10 +198,19 @@ Self-score every diagram against the c4model.com review checklist before committ
 README.
 
 ```bash
-structurizr-cli export -workspace architecture.dsl -format mermaid -output docs/diagrams
+# Structurizr vNext — one consolidated tool/image (pin the tag)
+docker run --rm -v "$PWD:/usr/local/structurizr" structurizr/structurizr:<pinned-tag> \
+  export -workspace /usr/local/structurizr/architecture.dsl -format mermaid \
+  -output /usr/local/structurizr/docs/diagrams
 ```
 
 This is wired as `make diagrams` — see `project-scaffold.mdc`.
+
+> **Tooling moved (late 2025 → 2026).** `structurizr-cli`, Structurizr Lite and the
+> on-premises build are **end-of-life**. They were replaced by one `structurizr` tool
+> (`export`, `local`, `server`, `playground`), and the Structurizr cloud service shut down
+> on 30 Sep 2026. `export` keeps the same `-workspace / -format / -output` flags and now
+> also emits `svg` and `png`.
 
 ### Rules
 - **Direction matters: model in Structurizr, render *out* to Mermaid.** Mermaid's own
@@ -176,8 +218,12 @@ This is wired as `make diagrams` — see `project-scaffold.mdc`.
   a C4 diagram directly in Mermaid.
 - `architecture.dsl` is the **single source**. A hand-edited Mermaid C4 block in the
   README is drift — regenerate instead.
-- **Structurizr Lite** self-hosts in Docker for local rendering. Docker is already a
-  standing requirement, so this adds no new dependency.
+- **Check the render on GitHub.** Structurizr's Mermaid exporter has historically
+  expected Mermaid's `securityLevel: "loose"`, and GitHub renders Mermaid in strict mode.
+  If a view renders wrong on GitHub, commit the `-format svg` export next to it and embed
+  that. Both still come from the same DSL.
+- **Structurizr local** (`structurizr local`, the Lite replacement) self-hosts in Docker
+  for interactive layout. Docker is already a standing requirement, so this adds nothing new.
 
 ---
 
@@ -185,6 +231,12 @@ This is wired as `make diagrams` — see `project-scaffold.mdc`.
 
 **Every flagship README leads with these three headings, in this order.** Everything
 else in the standard follows them. Order changes; content does not.
+
+**Title label — an honesty rule, not a style choice (Oct 2026 decision):**
+- **"AI-powered …"** where the model does the core job: PostCheck, PolicyPulse, AFC, FormSense
+- **"AI-assisted …"** where a deterministic core decides: DataVault, Crucible
+- Public profile titles lead with the exact role names (Analytics Engineer · Data
+  Engineer), then the qualifier **"AI-ready data platforms"**. Don't use "AI-focused".
 
 ### ① Production
 Where it runs and who depends on it · deploy path (Docker + CI) · monitoring and
@@ -246,7 +298,10 @@ where the artifact is surfaced; it does not change the artifact standard.
 
 ---
 
-## 🔒 ERISA constraint — DataVault and any regulated system
+## 🔒 ERISA constraint — DataVault, PostCheck and any regulated system
+
+> PostCheck is named explicitly (C33 §8): synthetic corpus only; no employer,
+> recordkeeper, sponsor or vendor names; no participant or plan data; no absolute figures.
 
 The standing rules bind and are not loosened here: **synthetic data only in public
 repos; financial figures never recorded in public documents; neutral language throughout.**
@@ -270,12 +325,14 @@ In the public README and on the résumé:
 ## ✅ Architecture Documentation Checklist
 
 - [ ] `docs/adr/` exists with `0001-record-architecture-decisions.md`
-- [ ] One ADR template only (MADR *or* Nygard), applied consistently
+- [ ] One ADR template only (MADR 4.0 *or* Nygard), applied consistently; MADR records
+      carry a **Confirmation** section
 - [ ] Every decision with a rejected alternative has a record
 - [ ] Superseded records marked, never deleted or edited in place
 - [ ] `architecture.dsl` present and is the only C4 source
 - [ ] Mermaid C4 export regenerated via `make diagrams`, not hand-edited
-- [ ] C4 Context present; Container present if this is a lead flagship
+- [ ] C4 Context present; Container present if this is one of the four flagships
+- [ ] README title uses the right label: AI-powered vs AI-assisted
 - [ ] Diagram self-scored against the c4model.com review checklist
 - [ ] README leads with ① Production · ② Cost · ③ Architecture
 - [ ] No manufactured Cost section (FormSense / AFC may omit it)
@@ -291,6 +348,8 @@ In the public README and on the résumé:
 > which file is open. This file is the depth behind them.
 >
 > CI pipeline configuration lives in `project-scaffold.mdc`.
+> Reviewed Nov 2026: rulesets, `!` breaking-change syntax, the label single source,
+> `(human)` marks on history-rewriting commands, `.gitignore` additions.
 
 ---
 
@@ -342,6 +401,10 @@ git branch -d feature/42-add-user-export  # Delete local
 ### Protected Branch Rules
 - **main**: require PR, require passing CI (lint · types · tests · **eval gate**),
   no direct pushes
+- Configure it as a **repository ruleset** (Settings → Rules → Rulesets), GitHub's current
+  mechanism; classic branch protection still works. Ruleset: target `main` · require a pull
+  request (0 approvals is honest for a solo repo) · require status checks (`quality`) ·
+  block force pushes · block deletion · require linear history if you rebase-merge.
 - The eval gate is merge-blocking — see `testing-and-eval.mdc`
 
 ---
@@ -438,6 +501,10 @@ Refs #123            # References without closing
 Co-authored-by: Name <email>  # Credit collaborators
 BREAKING CHANGE: description  # For major version bumps
 ```
+
+A breaking change can also be flagged in the header with `!` — `feat(api)!: drop v1 route`
+— which `conventional-pre-commit` accepts. Use both the `!` and the footer when the change
+needs explaining.
 
 ---
 
@@ -542,6 +609,14 @@ the rest.** The packs ticked here must match the linked Issue and the task brief
 ```
 
 ### Essential Labels
+
+> **Single source for agents: `.github/docs/project_labels.md`**, regenerated by `/labels`.
+> `/draft-issue` and `/pr-prep` may suggest **only** labels found there. The list below is
+> the *baseline taxonomy* `setup-labels.sh` should create in every repo. ⚠️ Nov 2026: the
+> `learning_journey` reference is missing `type: chore`, `priority: P3`, `status: *` and
+> `complexity: *` from this baseline, so agents can't suggest those yet. Re-run `/labels`
+> after aligning the script.
+
 ```bash
 # Types
 type: feature       # New functionality
@@ -626,7 +701,8 @@ MAJOR.MINOR.PATCH
 ```gitignore
 # Secrets
 .env
-.env.local
+.env.*
+!.env.example
 *.pem
 secrets/
 
@@ -641,6 +717,11 @@ build/
 .ruff_cache/
 .pytest_cache/
 .mypy_cache/
+.coverage
+htmlcov/
+# DeepEval's local state (telemetry id, cache). Comments stay on their own line:
+# git treats a trailing "# ..." as part of the pattern.
+.deepeval/
 
 # IDE
 .idea/
@@ -657,9 +738,17 @@ data/processed/
 data/outputs/
 !data/synthetic/
 
-# Logs — stdout is primary (12-Factor); files are local-run only
+# Logs — disposable — evidence lives in runs/ (provenance.mdc)
 logs/
 *.log
+
+# Run provenance — scratch runs stay local; publish one on purpose:
+#   git add -f runs/<run_id>/
+runs/*
+!runs/.gitkeep
+
+# Content-addressed caches — rebuildable; a published run's cache is a release asset
+.cache/
 
 # Reports
 reports/*.pdf
@@ -696,20 +785,23 @@ git diff main...HEAD          # Review all changes
 ```
 
 ### Fixing Mistakes
+Every command in this block rewrites history or creates a commit. **They are mine to
+run, never an agent's** (`guard.py` blocks `git commit` and `git reset --hard`). An agent
+may *suggest* one and explain it, nothing more.
 ```bash
-# Amend last commit (before push)
+# (human) Amend last commit (before push)
 git commit --amend -m "New message"
 
-# Undo last commit (keep changes)
+# (human) Undo last commit (keep changes)
 git reset --soft HEAD~1
 
-# Undo last commit (discard changes)
+# (human) Undo last commit (discard changes) — destructive
 git reset --hard HEAD~1
 
-# Revert a pushed commit (creates new commit)
+# (human) Revert a pushed commit (creates new commit)
 git revert <commit-hash>
 
-# Interactive rebase (clean up commits before PR)
+# (human) Interactive rebase (clean up commits before PR)
 git rebase -i HEAD~3
 ```
 

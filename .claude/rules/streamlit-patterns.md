@@ -17,27 +17,49 @@ paths:
 # Streamlit Patterns (Dashboard & AI UI)
 
 > Scoped rules for Streamlit apps. Auto-attached when editing `app/` or `pages/` files.
+> Reviewed Nov 2026: `st.navigation` layout aligned with `project-scaffold.mdc` (the
+> legacy `pages/` directory and numbered prefixes are retired), and a streaming/guardrail rule.
 
 ---
 
 ## 🏗️ App Structure
 
 ```
-# ✅ Multi-page app structure (recommended for dashboards)
+# ✅ Multi-page app — st.Page + st.navigation (Streamlit's recommended method)
 # project/
-# ├── app.py                  # Entry point with st.navigation
-# ├── pages/
-# │   ├── 01_Overview.py
-# │   ├── 02_Analysis.py
-# │   ├── 03_AI_Chat.py
-# │   └── 04_Settings.py
-# └── src/                    # Business logic (NOT in pages/)
+# ├── app/
+# │   ├── main.py             # entrypoint + router: the file passed to `streamlit run`
+# │   └── views/              # page scripts — deliberately NOT named `pages/`
+# │       ├── overview.py
+# │       ├── analysis.py
+# │       ├── ai_chat.py
+# │       └── settings.py
+# └── src/                    # Business logic (NOT in app/)
+```
+
+```python
+# app/main.py — order, titles, icons and URLs are declared here, not by file names
+import streamlit as st
+
+pg = st.navigation(
+    {
+        "Reports": [
+            st.Page("views/overview.py", title="Overview", icon=":material/dashboard:", default=True),
+            st.Page("views/analysis.py", title="Analysis"),
+        ],
+        "AI": [st.Page("views/ai_chat.py", title="Ask the data")],
+        "Admin": [st.Page("views/settings.py", title="Settings")],
+    }
+)
+pg.run()
 ```
 
 ### Key Rules
-- **Business logic NEVER lives in `pages/`** — pages import from `src/`
-- Entry point is `app.py` or `app/main.py` (not `Home.py`)
-- Page files use numbered prefixes for ordering: `01_`, `02_`, etc.
+- **Business logic NEVER lives in `app/`** — views import from `src/`
+- Entry point is `app/main.py` (matches the Dockerfile `CMD` in `project-scaffold.mdc`)
+- **No `pages/` directory next to the entrypoint.** Once `st.navigation` runs, Streamlit
+  ignores `pages/` and logs a warning that the two conflict. The `pages/` mechanism is
+  legacy, and so are numbered file prefixes (`01_…`). Ordering lives in `st.navigation`.
 - Config comes from `settings` (`pydantic-settings`), never `os.environ` and never
   `st.secrets` read directly in a page — see `observability.mdc`
 
@@ -107,15 +129,15 @@ st.session_state.chat_history.append({
 ## 🤖 Streamlit + LLM SDK Pattern
 
 ```python
-# ✅ Keep business logic out of Streamlit pages
-# pages/03_AI_Chat.py calls src/ai/provider.py — never has SDK logic inline
+# ✅ Keep business logic out of Streamlit views
+# app/views/ai_chat.py calls src/ai/provider.py — never has SDK logic inline
 
 # ✅ Configure logging ONCE per session — Streamlit reruns the script top-to-bottom
 #    on every interaction, so a naive call would stack duplicate handlers.
 @st.cache_resource
 def _init_logging() -> bool:
-    from src.observability.logging import configure_logging
-    configure_logging()
+    from src.observability.logging_setup import configure_logging
+    configure_logging()  # console logs to stderr; Streamlit's own UI is unaffected
     return True
 
 _init_logging()
@@ -134,6 +156,11 @@ scan and Pydantic validation in `src/ai/guardrails.py` (see `ai-sdk-patterns.mdc
 Apply the Layer-3 masking helpers (`mask_ssn` et al.) to any participant-adjacent field
 rendered on screen.
 
+**`st.write_stream` is the easy way to break this.** It paints tokens as they arrive,
+before any scan can run. Default: show a spinner, collect the full response, guard it,
+then render. Only stream if every chunk goes through the scanner first (sentence-buffered),
+and test that path the same way as the non-streaming one.
+
 ### Irreversible actions
 Any Streamlit control that triggers an irreversible action (a write, an order, a
 submission) requires an explicit confirmation step and must surface the kill-switch
@@ -143,7 +170,9 @@ state. A button is not a sign-off gate on its own.
 
 ## ✅ Streamlit Checklist (Before Commit)
 
-- [ ] Business logic lives in `src/`, not in `pages/`
+- [ ] Business logic lives in `src/`, not in `app/`
+- [ ] Navigation via `st.navigation` in `app/main.py`; no `pages/` dir beside it
+- [ ] No unscanned `st.write_stream` of model output
 - [ ] `@st.cache_data` has TTL on data-loading functions
 - [ ] `@st.cache_resource` used for API clients / DB connections
 - [ ] Client construction goes through `AIProvider` / `settings`, never a hardcoded SDK

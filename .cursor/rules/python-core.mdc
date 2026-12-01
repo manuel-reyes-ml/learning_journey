@@ -8,6 +8,9 @@ alwaysApply: false
 
 > Language-level rules for every `.py` file. Split from the former
 > `python-production-standards.mdc` (v10.0 rules restructure).
+> Reviewed Nov 2026 against Python 3.14.6, Polars 2.1 and pandas 3.1. The `schema=` contract,
+> 3.14 multiprocessing defaults, pandas CoW wording and the future-import rationale were
+> corrected; every claim marked "verified" was run.
 >
 > **Companions (glob-scoped, load separately):** `observability.mdc` (logging,
 > retries, config, secrets) · `testing-and-eval.mdc` · `project-scaffold.mdc`
@@ -33,12 +36,19 @@ alwaysApply: false
 ### Module Header (Required in Every .py File)
 
 ```python
-from __future__ import annotations  # PEP 604 unions (X | Y) in all Python 3.x
+from __future__ import annotations
 ```
 
-This is the **first line** (after the docstring) in every module. It enables modern
-union syntax (`str | None` instead of `Optional[str]`) and deferred annotation
-evaluation for forward references. Non-negotiable across all projects.
+This is the **first line** (after the docstring) in every module. Non-negotiable across all
+projects — it is in the `AGENTS.md` commit gate and `/review` checks it.
+
+> **Why, stated correctly for a 3.14 floor.** `X | None` has worked natively since 3.10,
+> and 3.14 already defers annotation evaluation by default (PEP 649/749). So the import no
+> longer *enables* either. What it does now is store annotations as plain strings
+> (PEP 563 behaviour), which keeps forward references cheap and behaviour identical across
+> every module. Pydantic, mypy and ruff 0.17 all accept it (ruff's UP010 does not flag it).
+> PEP 749 plans to deprecate it at some point after 3.13 reaches end of life. Revisit the
+> rule then, not before.
 
 ### Naming Conventions
 ```python
@@ -92,7 +102,7 @@ import polars as pl
 from pydantic import BaseModel
 
 # Local application imports
-from src.config import settings
+from src.config.settings import settings
 from src.utils.validators import validate_input
 ```
 
@@ -126,7 +136,8 @@ def process_records(df, column_name, threshold=0.5):
 
 ### Common Type Patterns
 ```python
-from typing import Any, Callable
+from collections.abc import Callable  # not typing.Callable — ruff UP035 flags it at py314
+from typing import Any
 
 # Collections with element types
 def get_names() -> list[str]:
@@ -271,11 +282,14 @@ df = pl.read_parquet(p).to_pandas().groupby("a").sum()
 ### Schema-first reads are the contract
 
 ```python
-# ✅ Declare the schema — drift fails loudly at the door, not silently downstream
-lf = pl.scan_csv(
-    path,
-    schema_overrides={"plan_id": pl.String, "gross_amt": pl.Int64},
-)
+# ✅ `schema=` is the contract: the FULL expected schema. A missing, extra or renamed
+#    column raises pl.exceptions.SchemaError when the plan runs — drift fails at the door.
+SOURCE_SCHEMA = {"plan_id": pl.String, "gross_amt": pl.Int64}
+lf = pl.scan_csv(path, schema=SOURCE_SCHEMA)
+
+# ❌ `schema_overrides=` is NOT a contract. It only retypes the columns it names; a missing
+#    column is silently ignored (verified on Polars 2.1). Use it for dtype fixes only.
+lf = pl.scan_csv(path, schema_overrides={"plan_id": pl.String})
 
 # ✅ Lazy by default; collect once, at the end
 (
@@ -306,8 +320,21 @@ df.reset_index()             # ✅ no index exists in Polars — nothing to rese
 - **No index.** Polars has no row index. If code reaches for one, the design is wrong.
 - **Immutable.** Every operation returns a new frame; there is no in-place assignment.
 - **`.explain()` the plan** before optimizing anything. Guessing is not optimizing.
-- **Multiprocessing:** use `spawn` (the Python 3.14 default). `fork` is unsafe with
-  any multi-threaded engine and will hang.
+- **Multiprocessing:** request `spawn` explicitly (`mp.get_context("spawn")`). Python 3.14
+  no longer defaults to `fork` anywhere, but the default differs by platform —
+  **forkserver** on Linux (CI, Docker), **spawn** on macOS — so naming it keeps the Mac and
+  the container identical. Never `fork` with a multi-threaded engine: it will hang.
+
+### Polars 2.x (released 6 Oct 2026)
+
+- **The lazy API now runs on the streaming engine by default.** Row order out of
+  `group_by`, joins and `unique` is **not guaranteed**. Anything whose order matters
+  (a written file, a report, a test assertion) gets an explicit `.sort(...)`, or
+  `maintain_order=True` where the operation offers it.
+- Pin the major: `uv add polars` writes `polars>=2.1,<3` under `add-bounds = "major"`.
+  Upgrade from 1.x the way the Polars guide says: move to the last 1.x first, clear its
+  deprecation warnings, then cross the major in its own `build(deps)` commit.
+- `melt()` is gone — use `unpivot()`.
 
 ### Type hints across the boundary
 
@@ -336,14 +363,16 @@ boundary function with the wrong frame type "because it converts internally."
 
 ### DataFrame Operations
 ```python
-# ✅ Always use .copy() when creating derived DataFrames
-filtered_df = original_df[original_df['status'] == 'active'].copy()
+# Copy-on-Write is the only mode in pandas 3: a derived frame never writes back to its
+# parent, and SettingWithCopyWarning no longer exists (verified on 3.1). A defensive
+# .copy() on a filter is now redundant — harmless, but it no longer protects anything.
+filtered_df = original_df[original_df['status'] == 'active']
 
-# ✅ Use .loc[] for assignment (avoids SettingWithCopyWarning)
+# ✅ Use .loc[] for assignment on the frame you mean to change
 df.loc[df['amount'] < 0, 'flag'] = 'NEGATIVE'
 
-# ❌ Avoid chained indexing
-df[df['amount'] < 0]['flag'] = 'NEGATIVE'  # May not work!
+# ❌ Chained assignment NEVER modifies df under CoW (pandas emits ChainedAssignmentError)
+df[df['amount'] < 0]['flag'] = 'NEGATIVE'
 
 # ✅ Use nullable dtypes for data with missing values
 df['count'] = df['count'].astype('Int64')      # Nullable integer
@@ -399,14 +428,23 @@ assert result.duplicated(subset=['id']).sum() == 0, "Unexpected duplicates!"
 
 ### Exception Patterns
 ```python
-# ✅ Create custom exceptions for domain-specific errors
-class ValidationError(Exception):
-    """Raised when data validation fails."""
-    pass
+# ✅ Expected, user-fixable failures subclass AppError (src/errors.py — cli-patterns.mdc).
+#    The class carries its stable `code` and its exit code, so the CLI boundary prints
+#    `error[code]: …` + hint and exits correctly with no lookup table.
+#    Never name one `ValidationError`: it shadows pydantic.ValidationError, which the
+#    retry and guardrail rules refer to by that exact name.
+from typing import ClassVar
 
-class ConfigurationError(Exception):
-    """Raised when configuration is invalid or missing."""
-    pass
+from src.errors import AppError, ExitCode
+
+
+class DuplicateAccountError(AppError):
+    code: ClassVar[str] = "duplicate-account"
+    exit_code: ClassVar[ExitCode] = ExitCode.DATA_ERROR
+
+# Reuse the base family first: DataContractError (65) · InputNotFoundError (66) ·
+# ResourceBusyError (75) · ConfigError (78). Bugs stay plain exceptions — they are
+# not user-fixable, and cli.run() reports them as a crash (exit 1).
 
 # ✅ Raise early with context
 def process_file(filepath: Path) -> pl.LazyFrame:
@@ -430,16 +468,15 @@ except FileNotFoundError:
 
 ### Guard Clauses (Early Returns)
 ```python
-# ✅ Good: Guard clauses reduce nesting
-def calculate_bonus(employee: dict) -> float:
+# ✅ Good: Guard clauses reduce nesting. Money stays in integer cents — even in examples.
+def calculate_bonus_cents(employee: dict | None) -> int:
     if employee is None:
-        return 0.0
+        return 0
     if employee.get('status') != 'active':
-        return 0.0
+        return 0
     if employee.get('tenure_years', 0) < 1:
-        return 0.0
-    base_salary = employee['salary']
-    return base_salary * 0.10
+        return 0
+    return employee['salary_cents'] // 10   # 10%, integer arithmetic
 ```
 
 ---
@@ -486,6 +523,13 @@ async def main():
         data = await fetch_market_data(["AAPL", "MSFT", "GOOGL"], client)
 ```
 
+- **Bound the concurrency.** An unbounded `gather` over 500 tickers is a rate-limit
+  violation, not a speed-up. Cap it with `asyncio.Semaphore(n)` set below the provider's
+  limit (SEC EDGAR caps clients at 10 req/s and AFC self-limits to ≤ 8).
+- **`gather(return_exceptions=True)` vs `asyncio.TaskGroup`:** use `gather` when partial
+  results are acceptable and each failure is logged (above); use `TaskGroup` (3.11+) when
+  the batch is all-or-nothing. It cancels the siblings on the first failure.
+
 Retry policy for these calls is `stamina` — see `observability.mdc`.
 
 ---
@@ -526,7 +570,7 @@ for item in items:
 # ✅ Use join
 result = "".join(str(item) for item in items)
 
-# ❌ print() outside scripts/ — no level, no context, no redaction
+# ❌ print() outside the CLI layer — no level, no context, no redaction (cli-patterns.mdc)
 # ❌ f-strings or %-interpolation of payload data in log calls
 #    (both destroy structured logging — see observability.mdc)
 ```

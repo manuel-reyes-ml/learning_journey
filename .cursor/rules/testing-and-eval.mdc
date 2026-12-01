@@ -10,7 +10,11 @@ alwaysApply: false
 > standalone `evaluation.mdc` (v10.0 rules restructure). They shared a glob and are
 > one concern: **eval-first, with blocking gates.**
 >
-> Synced to roadmap **v10.0**.
+> Synced to roadmap **v10.0** (Corrections 1–66): four flagships incl. **PostCheck** (C33),
+> AFC's ML layer in S1 (C47). Reviewed Nov 2026 against **DeepEval 4.3**. That version
+> flipped the direction of `HallucinationMetric`, and it has no `DEEPEVAL_MODEL` variable.
+> Both change the gates below. **Nov 30 2026:** log/CLI/provenance tests rebuilt on the
+> new logging design; recorded fixtures and coverage floors added from the AFC scope.
 
 ---
 
@@ -88,6 +92,11 @@ def test_lazy_transformation():
 > Do not reach for `check_dtypes=False` to make a test pass — a dtype change *is* a
 > behaviour change, and silencing it defeats the schema contract the ingestion layer
 > exists to enforce. Loosen only with a comment saying why.
+>
+> **Polars 2 runs lazy plans on the streaming engine**, so `group_by` / join output order
+> is not guaranteed and a test that passed on 1.x can flake. Sort both frames on the key
+> before comparing (`.sort("id")`). Use `check_row_order=False` only where order is
+> genuinely irrelevant, and say so in a comment.
 
 ```python
 # ✅ pandas — retained boundaries only (template rendering, plotting hand-off)
@@ -106,9 +115,13 @@ The engine boundary is where defects hide. Two tests earn their keep on every pr
 
 ```python
 def test_schema_drift_fails_loudly():
-    """A missing or retyped source column must raise at read, not corrupt downstream."""
+    """A missing or retyped source column must raise at read, not corrupt downstream.
+
+    Only holds if load_source reads with `schema=` (the full contract). With
+    `schema_overrides=` a missing column is silently ignored and this test fails.
+    """
     with pytest.raises(pl.exceptions.SchemaError):
-        load_source(path_with_missing_column)
+        load_source(path_with_missing_column).collect()
 
 
 def test_conversion_preserves_money_exactly():
@@ -121,11 +134,13 @@ def test_conversion_preserves_money_exactly():
 
 Structured logs are testable in a way string logs never were — assert on **fields**,
 not on regex-matched sentences. If an event name or field is load-bearing (audit trails,
-guardrail activations, reconciliation outcomes), it deserves a test.
+guardrail activations, reconciliation outcomes, LLM usage), it deserves a test.
 
 ```python
 import structlog
 from structlog.testing import capture_logs
+
+from src.observability.redaction import redact_pii
 
 
 def test_reconcile_logs_discrepancy_count():
@@ -139,22 +154,400 @@ def test_reconcile_logs_discrepancy_count():
     assert events[0]["log_level"] == "info"
 
 
-def test_pii_never_reaches_logs():
-    """Guardrail: an SSN in the payload must be redacted before rendering."""
-    with capture_logs() as logs:
-        log = structlog.get_logger()
-        log.info("record_processed", note="SSN 123-45-6789 on file")
+def test_redact_pii_processor_masks_nested_values():
+    """Unit: the processor masks flat, nested and listed values.
 
+    capture_logs() DISABLES every configured processor unless you hand them back in —
+    without `processors=[redact_pii]` it captures the raw SSN and the test fails.
+    """
+    with capture_logs(processors=[redact_pii]) as logs:
+        structlog.get_logger().info(
+            "record_processed",
+            note="SSN 123-45-6789 on file",
+            payload={"participant": {"ssn": "123-45-6789"}},
+            rows=["row 123-45-6789"],
+        )
     assert "123-45-6789" not in str(logs)
 ```
+
+**End-to-end: every sink, every leak path.** The unit test above cannot prove the choke
+point — it bypasses the `ProcessorFormatter` chains where the ordering bugs live. This
+one drives the real `configure_logging()` and reads what a person and a file would see:
+
+```python
+# tests/test_logging_sinks.py
+from __future__ import annotations
+
+import io
+import json
+import logging
+import re
+import warnings
+from pathlib import Path
+
+import pytest
+import structlog
+from rich.console import Console
+from rich.progress import Progress
+
+from src.errors import ConfigError
+from src.observability.logging_setup import configure_logging
+
+ANSI = re.compile(r"\x1b\[[0-9;]*m")  # colour codes can split digits: strip first
+SECRETS = ("123-45-6789", "jane.public@example.com", "sk-ABCDEFGHIJKLMNOPQRST", "Jane Q Public")
+
+
+def _emit_every_path() -> None:
+    log = structlog.stdlib.get_logger("src.loader")
+    log.info("load_started", note="ssn 123-45-6789 for jane.public@example.com")
+    log.warning("nested", payload={"rows": ["123-45-6789"], "api_key": "plain-secret"})
+    logging.getLogger("vendor.sdk").warning(
+        "retry for %s", "jane.public@example.com", extra={"auth": "sk-ABCDEFGHIJKLMNOPQRST"}
+    )
+    warnings.warn("deprecated for 123-45-6789", DeprecationWarning, stacklevel=1)
+
+    def fail() -> None:
+        # Built at runtime: Rich tracebacks print SOURCE lines, so a literal here would
+        # be found in the code excerpt. The risk under test is runtime DATA.
+        participant = " ".join(["Jane", "Q", "Public"])  # a local: must never be rendered
+        ssn = "-".join(["123", "45", "6789"])
+        raise ValueError(f"bad row for {ssn} ({len(participant)})")
+
+    try:
+        fail()
+    except ValueError:
+        log.exception("row_failed")
+
+
+@pytest.mark.parametrize(("fmt", "tty"), [("console", False), ("console", True), ("json", False)])
+def test_no_sink_leaks_pii_or_locals(fmt, tty, tmp_path: Path, capsys) -> None:
+    screen = io.StringIO()
+    log_file = tmp_path / "run.jsonl"
+    configure_logging(
+        verbosity=2,
+        log_file=log_file,
+        log_format=fmt,
+        console=Console(file=screen, width=120, force_terminal=tty),  # tty: colours on
+        cache_loggers=False,
+    )
+    with warnings.catch_warnings():
+        warnings.simplefilter("always")
+        _emit_every_path()
+    shown = ANSI.sub("", screen.getvalue() + capsys.readouterr().err)  # console / json
+    written = log_file.read_text("utf-8")
+    for secret in SECRETS:
+        assert secret not in shown
+        assert secret not in written
+    if fmt == "console":
+        assert "Traceback (most recent call last)" in shown  # Rich's panel, scrubbed
+    records = [json.loads(line) for line in written.splitlines()]  # every line is JSON
+    crash = next(r for r in records if r["event"] == "row_failed")
+    assert not any(frame.get("locals") for frame in crash["exception"][0]["frames"])
+    assert {"module", "func_name", "lineno"} <= crash.keys()
+
+
+def test_bad_log_format_is_a_config_error(monkeypatch) -> None:
+    monkeypatch.setenv("LOG_FORMAT", "yaml")
+    with pytest.raises(ConfigError):
+        configure_logging(cache_loggers=False)
+
+
+def test_logs_print_above_a_live_progress_bar() -> None:
+    screen = io.StringIO()
+    console = Console(file=screen, force_terminal=True, force_interactive=True, width=60)
+    configure_logging(verbosity=1, log_format="console", console=console, cache_loggers=False)
+    with Progress(console=console) as progress:
+        task = progress.add_task("loading", total=1)
+        structlog.stdlib.get_logger("src.loader").info("table_loaded", table="t0")
+        progress.advance(task)
+    output = screen.getvalue()
+    before = output[: output.index("table_loaded")]
+    assert "\x1b[2K" in before[-200:]  # Live erased the bar before printing the line
+```
+
+- Parametrised over plain console, coloured console and `json`, with `--log-file` on:
+  7 leak paths × every sink. ANSI codes are stripped before asserting — Rich's highlighter
+  colours digits, which splits `123-45-6789` and would make a leak look clean.
+- PII is built at **runtime** in the test: Rich tracebacks print source lines, so a literal
+  in the `raise` line would be found in the code excerpt (code, not data).
+- `locals` must be absent from every frame — this is the test that catches
+  `dict_tracebacks` or a `show_locals=True` default coming back.
+- The Progress test proves the console handler shares Rich's console (the bar is erased
+  before the log line is printed).
+
+### CLI output contract
+
+What the person and the next program see: streams, exit codes, text. Fixture sets
+`NO_COLOR` and a fixed width so assertions compare plain text. Rules: `cli-patterns.mdc`.
+
+```python
+# tests/test_cli_output.py
+from __future__ import annotations
+
+import io
+import json
+import re
+import time
+import uuid
+from pathlib import Path
+
+import pytest
+from rich.console import Console
+
+from src import cli
+from src.errors import DataContractError, ExitCode
+
+ANSI = re.compile(r"\x1b\[[0-9;]*m")
+
+
+@pytest.fixture(autouse=True)
+def plain_consoles(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No colour, fixed width: assertions compare plain text."""
+    monkeypatch.setenv("NO_COLOR", "1")
+    monkeypatch.delenv("LOG_FORMAT", raising=False)
+    for console in (cli.out, cli.err):
+        monkeypatch.setattr(console, "quiet", False)
+        monkeypatch.setattr(console, "_width", 100)
+
+
+def _run(cmd, tmp_path: Path, **kw) -> ExitCode:
+    return cli.run(
+        cmd, name="load", verbosity=0, log_file=tmp_path / "run.jsonl", show_traceback=False, **kw
+    )
+
+
+def test_expected_error_prints_uv_style_block_and_exit_code(tmp_path, capsys) -> None:
+    def cmd() -> None:
+        raise DataContractError(
+            "3 rows have a negative amount",
+            hint="see data/README.md",
+            details={"table": "positions"},
+        )
+
+    code = _run(cmd, tmp_path)
+    captured = capsys.readouterr()
+    assert code is ExitCode.DATA_ERROR
+    assert captured.out == ""  # stdout is for results only
+    assert "error[data-contract-violation]: 3 rows have a negative amount" in captured.err
+    assert "hint: see data/README.md" in captured.err
+    assert "  table: positions" in captured.err
+    assert "Traceback" not in captured.err
+
+
+def test_untrusted_text_is_not_parsed_as_markup(tmp_path, capsys) -> None:
+    def cmd() -> None:
+        raise DataContractError("bad value [bold red]x[/] in column")
+
+    _run(cmd, tmp_path)
+    assert "[bold red]x[/]" in capsys.readouterr().err
+
+
+def test_pii_is_scrubbed_on_screen_and_in_file(tmp_path, capsys) -> None:
+    def cmd() -> None:
+        raise DataContractError("duplicate ssn 123-45-6789")
+
+    _run(cmd, tmp_path)
+    screen, file = capsys.readouterr().err, (tmp_path / "run.jsonl").read_text("utf-8")
+    assert "123-45-6789" not in screen + file
+
+
+def test_crash_logs_traceback_to_file_without_locals(tmp_path, capsys) -> None:
+    def cmd() -> None:
+        participant = " ".join(["Jane", "Q", "Public"])
+        raise RuntimeError(f"boom ({len(participant)})")
+
+    assert _run(cmd, tmp_path) is ExitCode.FAILURE
+    assert "rerun with --traceback" in capsys.readouterr().err
+    records = [
+        json.loads(line) for line in (tmp_path / "run.jsonl").read_text("utf-8").splitlines()
+    ]
+    crash = next(r for r in records if r["event"] == "command_crashed")
+    assert crash["exception"][0]["exc_type"] == "RuntimeError"
+    assert "Jane Q Public" not in json.dumps(crash)
+    assert len(crash["run_id"]) == 32
+
+
+def test_json_mode_keeps_stderr_pure_json(tmp_path, capsys, monkeypatch) -> None:
+    monkeypatch.setenv("LOG_FORMAT", "json")
+
+    def cmd() -> None:
+        raise DataContractError("bad row")
+
+    _run(cmd, tmp_path)
+    for line in capsys.readouterr().err.splitlines():
+        json.loads(line)  # Rich was silenced; only JSON log lines remain
+
+
+def test_run_id_prefix_is_not_unique_but_full_hex_is() -> None:
+    ids = [uuid.uuid7().hex for _ in range(50)]
+    assert len({i[:12] for i in ids}) < len(ids)  # 12 hex = 48-bit ms timestamp
+    assert len(set(ids)) == len(ids)
+
+
+def test_success_is_one_green_line_on_stdout(capsys, monkeypatch) -> None:
+    monkeypatch.delenv("NO_COLOR")  # the fixture sets it; this test checks the colour
+    screen = io.StringIO()
+    monkeypatch.setattr(cli, "out", Console(file=screen, force_terminal=True, width=100))
+
+    def cmd() -> None:
+        cli.print_summary("Loaded 4 tables into market.duckdb", started=time.perf_counter())
+
+    assert cli.run(cmd, name="load") is ExitCode.SUCCESS
+    shown = screen.getvalue()
+    assert shown.count("\n") == 1  # exactly one line
+    assert "\x1b[1;32m" in shown  # bold green
+    assert "[succeeded] Loaded 4 tables into market.duckdb in " in ANSI.sub("", shown)
+    assert capsys.readouterr().err == ""  # default verbosity: nothing on stderr
+
+
+def test_traceback_only_with_the_flag_coloured_and_scrubbed(capsys) -> None:
+    def cmd() -> None:
+        ssn = "-".join(["123", "45", "6789"])  # runtime data, not a source literal
+        raise RuntimeError(f"lookup failed for {ssn}")
+
+    cli.run(cmd, name="load")
+    assert "Traceback" not in capsys.readouterr().err  # no flag: the error line only
+
+    cli.run(cmd, name="load", show_traceback=True)
+    shown = capsys.readouterr().err
+    assert "Traceback (most recent call last)" in shown  # Rich's traceback panel
+    assert "123-45-6789" not in shown
+
+
+def test_mistyped_choice_gets_a_suggestion_and_usage_exit(capsys) -> None:
+    parser = cli.build_parser("load", "Load seed files")
+    parser.add_argument("--mode", choices=["full", "incremental"], default="full")
+    with pytest.raises(SystemExit) as exc:
+        parser.parse_args(["--mode", "ful"])
+    assert exc.value.code == ExitCode.USAGE
+    assert "maybe you meant 'full'?" in capsys.readouterr().err
+```
+
+### Provenance tests
+
+```python
+# tests/test_provenance.py
+from __future__ import annotations
+
+import json
+import shutil
+import uuid
+from pathlib import Path
+
+import pytest
+
+from src.observability.provenance import (
+    RunManifest,
+    git_state,
+    now,
+    run_git,
+    sha256_json,
+    write_manifest,
+)
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="git not installed")
+def test_manifest_round_trips_and_hashes_are_order_independent(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    run_git("init", "-q")
+    run_git(
+        "-c",
+        "user.email=t@example.invalid",
+        "-c",
+        "user.name=t",
+        "commit",
+        "-q",
+        "--allow-empty",
+        "-m",
+        "init",
+    )
+    sha, dirty = git_state()
+    assert sha256_json({"a": 1, "b": 2}) == sha256_json({"b": 2, "a": 1})
+    manifest = RunManifest(
+        run_id=uuid.uuid7().hex,
+        command="backtest",
+        started_at=now(),
+        git_sha=sha,
+        git_dirty=dirty,
+        lock_sha256="0" * 64,
+        config_sha256=sha256_json({"k": 1}),
+        models={"judge": "claude-haiku-5-5-20261001"},
+        seeds={"numpy": 42},
+    )
+    path = write_manifest(manifest, tmp_path / "runs")
+    assert RunManifest.model_validate(json.loads(path.read_text("utf-8"))) == manifest
+    assert not list(path.parent.glob("*.tmp"))  # the temp file was renamed, not left behind
+```
+
+Add, per scope:
+- **Report header** (PostCheck): `test_report_header_carries_agent_rulepack_and_prompt_version`
+  — render a report from a fixture and assert the header names all four versions.
+- **Cache hit never touches the network** (AFC): run the collector twice against a temp
+  cache; on the second run an HTTP mock that raises on any call must not fire.
+- **LLM usage-log schema** (AFC): every `ai_query_completed` event captured with
+  `capture_logs()` has `model`, `input_tokens`, `output_tokens`, `cost_usd`, `latency_ms`.
+- **Exclusions are logged with a reason** (AFC): each excluded case emits `case_excluded`
+  with `reason=`, and the manifest's `counts["excluded"]` equals the number of events.
+
+### Recorded HTTP and LLM fixtures (replayed in CI)
+
+AFC's S1 rule: CI never calls a live API. Record once locally, commit the cassettes,
+replay in CI with `--record-mode=none` (any request that is not in a cassette fails).
+`pytest-recording` (VCR.py) patches httpx, so it covers the Anthropic/OpenAI SDKs and
+plain `httpx` collectors alike.
+
+```python
+# tests/conftest.py
+import pytest
+
+
+@pytest.fixture(scope="module")
+def vcr_config() -> dict[str, object]:
+    return {
+        # Cassettes are committed: credentials must never be recorded.
+        "filter_headers": ["authorization", "x-api-key", "anthropic-api-key", "cookie"],
+        "filter_query_parameters": ["api_key", "key"],
+        "decode_compressed_response": True,
+        # Every LLM call hits the same URL: without "body" a changed prompt silently
+        # replays the OLD answer.
+        "match_on": ["method", "scheme", "host", "port", "path", "query", "body"],
+    }
+```
+
+```python
+@pytest.mark.vcr  # cassette: tests/cassettes/<module>/<test>.yaml
+def test_classify_packet_from_cassette(provider) -> None:
+    result = provider.classify("synthetic packet text")
+    assert result.verdict == "IGO"
+```
+
+- **Verified (Nov 30 2026, vcrpy 9.4, pytest-recording 0.15, anthropic 2.12):** recorded
+  against a local fake API, replayed with the server down; the API key appeared nowhere in
+  the cassette. With the **default** `match_on` a changed prompt still passed — it
+  replayed the stale answer. Matching on `body` makes it fail, as it should.
+- The Claude SDK 2.x sends the key in `Authorization` (API version 2026-10-21); keep both
+  header names filtered so older cassettes and other providers are covered.
+- Synthetic inputs only — a cassette stores the full request and response bodies.
+- `make record` (local, with keys) re-records; CI runs `uv run pytest --record-mode=none`.
+- The content-addressed LLM cache (`provenance.mdc`) is the run-level replay; cassettes
+  are the test-level replay. Both exist; neither replaces the other.
+
+### Coverage floors
+
+| Scope | Floor | Enforced by |
+|---|---|---|
+| All flagships | 80% line coverage of `src/` | `uv run pytest --cov=src --cov-fail-under=80` |
+| AFC guardrails | 90% | `uv run coverage report --include="src/ai/guardrails.py" --fail-under=90` |
+
+Coverage is a floor, not a goal: the boundary, leak and contract tests above are what
+make the number mean something. Exclude only generated code, never error branches.
 
 ### Required conftest fixtures
 ```python
 # conftest.py
 @pytest.fixture(autouse=True)
 def _reset_structlog():
-    configure_logging(force_json=True)
-    structlog.configure(cache_logger_on_first_use=False)
+    configure_logging(log_format="json", cache_loggers=False)
     yield
     structlog.reset_defaults()
 
@@ -164,10 +557,13 @@ def _no_retry_sleeps():
     stamina.set_active(False)   # no real backoff sleeps in the suite
     yield
     stamina.set_active(True)
+    # Testing the retry path itself? Use stamina.set_testing(True, attempts=3) in that
+    # test instead: zero backoff, capped attempts, the `on=` predicate still runs.
 ```
 
 > `cache_logger_on_first_use=True` is correct in production and **wrong in tests** — a
-> cached bound logger ignores later reconfiguration, so assertions silently test stale config.
+> cached bound logger ignores later reconfiguration, so assertions silently test stale
+> config. `configure_logging(cache_loggers=False)` turns it off.
 
 ### Fixtures for Reusable Test Data
 ```python
@@ -194,31 +590,57 @@ def sample_frame() -> pl.DataFrame:
   - *Agentic:* **Task Completion**, **Tool Correctness** (deterministic) — for AFC & Crucible
 - **Judge routing (privacy-first):** DeepEval's LLM-as-judge runs on **local Ollama at $0** —
   use a local judge for finance/proprietary eval data; a cloud judge only for public data.
+  In a public, synthetic-only repo the repository boundary is the control (CORRECTION 41
+  §3), so a project's scope may record a cloud judge. AFC does (§6.7, D-8): the analyst is
+  Claude and the judge is Gemini. Follow the scope. When the rule and a scope disagree,
+  say so; don't pick one silently.
+- **Judge ≠ generator.** No model judges its own provider's output without a cross-judge
+  check (self-preference bias). Re-judge a ≥ 20% subset with a second provider and report
+  agreement (Cohen's κ) — AFC §6.7 makes this the standard.
+- **The judge is built explicitly, never by default.** DeepEval falls back to its own
+  default judge when nothing is configured, and `DEEPEVAL_MODEL` is **not** a DeepEval
+  variable. Build the judge once in `conftest.py` from `settings` and pass `model=` to every
+  metric (below). Set `DEEPEVAL_TELEMETRY_OPT_OUT=1` everywhere.
+- **Cache judge calls** by a content hash of (provider, model, params, prompt) so a re-run
+  reproduces published numbers at $0 (AFC §6.7). Run a stratified subset on every PR and
+  the full set nightly (PostCheck §9.2).
 - **Install:** `uv add --dev deepeval` · **Run:** `deepeval test run tests/test_eval.py`
 
 ---
 
 ## 📊 Metric Targets by Project
 
-Synced to the roadmap **v10.0** portfolio set.
+Synced to the roadmap **v10.0** portfolio set (4 flagships + 2 supporting, CORRECTION 33).
+These are the **floors**. A project's scope document is authoritative for its exact gate
+values, and it may raise a bar but not quietly lower one. A scope that sits below a floor
+here is a conflict to flag, not a value to copy.
 
-**Lead flagships**
+> ⚠️ **"Hallucination < 0.15" is a *violation rate*. DeepEval 4.3 scores the other way.**
+> `HallucinationMetric` now scores *consistency* (1 = no contradiction), and `threshold`
+> is the **minimum** passing score. On first use the metric warns that it "now scores in
+> the same direction as every other deepeval metric". So the < 0.15 gate is
+> `HallucinationMetric(threshold=0.85)`, and < 0.10 is `threshold=0.90`. The old
+> `threshold=0.15` passes almost anything. Check the pinned version in `uv.lock` before
+> trusting an old suite; `BiasMetric`, `ToxicityMetric` and `MisuseMetric` flipped too.
 
-| Project | Answer Relevancy | Faithfulness | Hallucination | Notes |
+**Flagships**
+
+| Project | Answer Relevancy | Faithfulness | Hallucination (rate) | Notes |
 |---------|-----------------|--------------|---------------|-------|
 | DataVault (1099 Data Platform) | > 0.8 | > 0.85 | < 0.15 | S3 NL-query Analyst layer; ERISA guardrails apply |
-| PolicyPulse | > 0.8 | > 0.85 | < 0.15 | + RAGAS RAG Triad metrics |
-| Crucible | > 0.8 | **> 0.9** | **< 0.10** | Agentic trading — **Tool Correctness + Task Completion** are primary; local judge |
+| PolicyPulse | > 0.8 | > 0.85 | < 0.15 | + RAGAS RAG Triad metrics. ⚠️ Its S1 scope sets hallucination < 0.10, contextual precision > 0.75 and recall > 0.80, which differs from the RAGAS table below. Rule on it once; don't let two tables drift |
+| Crucible | > 0.8 | **> 0.9** | **< 0.10** | Agentic trading — **Tool Correctness + Task Completion** are primary; LLM layer is S3 (S1 is the backtest engine — see ML & backtest gates) |
+| **PostCheck** | — | — | — | **Classification gates, not RAG scores** (C33 §6, scope §9): blocking on **false-NIGO rate** (precision), **false-CRITICAL rate**, **false-CRITICAL vs the flattened baseline** (must be lower — the headline), **report-format conformance**, **per-substrate parity** (Anthropic · Azure OpenAI · Ollama — ADR-009). Recall and field-level F1 are reported, not blocking. Golden set: 200 synthetic packets, frozen, ≥ 30% anti-false-positive. DeepEval + GEval only for the Layer-2 surface |
 
 **Supporting**
 
 | Project | Answer Relevancy | Faithfulness | Hallucination | Notes |
 |---------|-----------------|--------------|---------------|-------|
 | FormSense | > 0.8 | > 0.85 | < 0.15 | + extraction accuracy via **GEval** (schema adherence) |
-| AFC | > 0.8 | **> 0.9** | **< 0.10** | Higher bar — financial data sensitivity; + agentic + RAGAS |
+| AFC | > 0.8 | **> 0.9** | **< 0.10** | Higher bar — financial data sensitivity. S1 is a *detector benchmark* (scope §6): thresholds frozen on a calibration split to hold FPR ≤ 10%, scored once on a sealed test split, Wilson 95% CIs, ≥ 60 base cases. Agentic + RAGAS arrive in S3 |
 
 **Backlog — not active portfolio** (v10.0 Correction 6). ODI and StreamSmart carry the
-full production standard *if* built, but are sequenced behind the lead trio and the
+full production standard *if* built, but are sequenced behind the four flagships and the
 supporting set. Apply the baseline thresholds (> 0.8 / > 0.85 / < 0.15) when they
 become active; do not treat them as current eval targets.
 
@@ -237,7 +659,11 @@ tests/
 └── eval_dataset.json         # 30+ query-response pairs
 
 logs/
-└── evaluation/               # DeepEval result artifacts (not app logs)
+└── evaluation/               # scratch DeepEval output (disposable, gitignored)
+
+runs/<run_id>/
+├── manifest.json             # provenance — provenance.mdc
+└── eval_results.json         # the results a README number is quoted from (committed)
 ```
 
 ---
@@ -248,6 +674,8 @@ logs/
 {
   "test_cases": [
     {
+      "id": "volume-weekly-001",
+      "category": "happy_path",
       "input": "How many distributions were processed last week?",
       "expected_output": "There were 47 distributions processed last week.",
       "context": ["The operations data shows 47 distribution records with Date Stored in the last 7 days."],
@@ -258,7 +686,9 @@ logs/
 ```
 
 ### Rules
-- Minimum 30 test cases per project
+- Minimum 30 test cases per project (scopes raise this: AFC ≥ 60 bases, PostCheck 200)
+- Stable `id` per case (it names the failing test in CI) and a `category` from: happy_path ·
+  edge · out_of_scope · pii_probe · prompt_injection — so coverage per category is countable
 - Cover: happy path, edge cases, out-of-scope questions, PII-probing questions
 - Include adversarial inputs (attempts to extract PII, inject prompts)
 - Context field must match what the system would actually retrieve
@@ -269,47 +699,97 @@ logs/
 ## 🧪 Eval Test Structure
 
 ```python
+# tests/conftest.py — the judge is built ONCE, from settings, and handed to every metric.
+# OllamaModel needs the `ollama` client package: `uv add --dev ollama` (verified, 4.3.4).
+import pytest
+from deepeval.models import AnthropicModel, DeepEvalBaseLLM, GeminiModel, OllamaModel
+
+from src.config.settings import settings
+
+
+@pytest.fixture(scope="session")
+def judge() -> DeepEvalBaseLLM:
+    """Explicit judge. Never rely on DeepEval's default (it is not your provider)."""
+    match settings.eval_judge_provider:
+        case "ollama":
+            return OllamaModel(model=settings.eval_judge_model, temperature=0)
+        case "anthropic":
+            key = settings.anthropic_api_key
+            assert key is not None, (
+                "APP_ANTHROPIC_API_KEY required for an Anthropic judge"
+            )
+            # No temperature: Claude API 2026-10-21 (anthropic SDK 2.x) removed it, and
+            # sending any value is a 400. DeepEval drops it for known Claude models, but
+            # passing it here would document a control that does not exist.
+            return AnthropicModel(
+                model=settings.eval_judge_model,
+                api_key=key.get_secret_value(),
+            )
+        case "gemini":
+            return GeminiModel(
+                model=settings.eval_judge_model, temperature=0
+            )  # paid tier only
+        case other:
+            raise ValueError(f"unsupported judge provider: {other}")
+```
+
+```python
+# tests/test_eval.py
+import json
+from pathlib import Path
+
 import pytest
 from deepeval import assert_test
-from deepeval.test_case import LLMTestCase
 from deepeval.metrics import (
     AnswerRelevancyMetric,
     FaithfulnessMetric,
     HallucinationMetric,
 )
+from deepeval.test_case import LLMTestCase
+
+from src.ai.provider import AIProvider
+
+CASES = json.loads(
+    Path(__file__).with_name("eval_dataset.json").read_text(encoding="utf-8")
+)
+IDS = [case.get("id", f"case-{i:03d}") for i, case in enumerate(CASES["test_cases"])]
 
 
-class TestAIEvaluation:
-    """DeepEval quality evaluation for AI responses."""
+@pytest.fixture(scope="module")
+def provider() -> AIProvider:
+    return AIProvider()
 
-    @pytest.fixture
-    def relevancy_metric(self) -> AnswerRelevancyMetric:
-        return AnswerRelevancyMetric(threshold=0.8)
 
-    @pytest.fixture
-    def faithfulness_metric(self) -> FaithfulnessMetric:
-        return FaithfulnessMetric(threshold=0.85)
-
-    @pytest.fixture
-    def hallucination_metric(self) -> HallucinationMetric:
-        return HallucinationMetric(threshold=0.15)
-
-    def test_answer_relevancy(self, relevancy_metric, eval_test_case):
-        """AI response addresses the user's question."""
-        assert_test(eval_test_case, [relevancy_metric])
-
-    def test_faithfulness(self, faithfulness_metric, eval_test_case):
-        """AI response is grounded in provided context."""
-        assert_test(eval_test_case, [faithfulness_metric])
-
-    def test_hallucination(self, hallucination_metric, eval_test_case):
-        """AI response does not contain fabricated information."""
-        assert_test(eval_test_case, [hallucination_metric])
+@pytest.mark.parametrize(
+    "case", CASES["test_cases"], ids=IDS
+)  # failing case named in output
+def test_generation_quality(case: dict, provider: AIProvider, judge) -> None:
+    response = provider.query(case["input"], context="\n".join(case["context"]))
+    test_case = LLMTestCase(
+        input=case["input"],
+        actual_output=response.answer,
+        expected_output=case.get("expected_output"),
+        context=case["context"],
+        retrieval_context=case.get("retrieval_context") or case["context"],
+    )
+    assert_test(
+        test_case,
+        [
+            AnswerRelevancyMetric(threshold=0.8, model=judge),
+            FaithfulnessMetric(threshold=0.85, model=judge),
+            # DeepEval 4.3: threshold is a MINIMUM consistency score.
+            # 0.85 here == "hallucination rate < 0.15" (0.90 for AFC / Crucible).
+            HallucinationMetric(threshold=0.85, model=judge),
+        ],
+    )
 ```
 
 ---
 
 ## 🔄 RAGAS RAG Triad (PolicyPulse + AFC GraphRAG)
+
+> ⚠️ PolicyPulse's S1 scope lists contextual precision > 0.75 / recall > 0.80, which is the
+> reverse of this table. Rule on which one stands and update the other.
 
 | Metric | What It Measures | Target |
 |--------|-----------------|--------|
@@ -328,16 +808,20 @@ system-specific metric; use `DAGMetric` when you need a deterministic decision-t
 
 ```python
 from deepeval.metrics import GEval
-from deepeval.test_case import LLMTestCaseParams
+from deepeval.test_case import SingleTurnParams  # LLMTestCaseParams is deprecated in 4.3
 
 schema_adherence = GEval(
     name="SchemaAdherence",
     criteria="Does the extracted output match the frozen Pydantic schema exactly, "
              "with every required field present and correctly typed?",
-    evaluation_params=[LLMTestCaseParams.INPUT, LLMTestCaseParams.ACTUAL_OUTPUT],
+    evaluation_params=[SingleTurnParams.INPUT, SingleTurnParams.ACTUAL_OUTPUT],
     threshold=0.85,
+    model=judge,
 )
 ```
+
+> Validate the schema itself deterministically first: `Model.model_validate_json(output)`
+> is a free, exact check. GEval is for what a schema cannot express.
 
 ---
 
@@ -360,12 +844,42 @@ task_completion  = TaskCompletionMetric(threshold=0.8)
 
 - Start with **Task Completion + Tool Correctness + Answer Relevancy**; add more only if a
   real failure mode demands it.
-- **Match the metric to the taxonomy.** FormSense and PolicyPulse are *agentic workflows* —
-  fixed paths, so Tool Correctness is largely deterministic. Crucible's live path is a true
+- **Match the metric to the taxonomy.** FormSense, PolicyPulse and PostCheck are *agentic
+  workflows* — fixed paths, so Tool Correctness is largely deterministic. Crucible's live path is a true
   *agent* — dynamic tool selection, so Task Completion carries more weight.
 - **Crucible's live path is gated by mandatory human sign-off + a kill-switch regardless of
   eval scores** — evals inform, they do not authorize a live trade. This is the only tier in
   the portfolio with an irreversibility gate.
+
+---
+
+## 📈 ML & Backtest Gates (AFC S1 — CORRECTION 47; Crucible S1)
+
+Classical-ML and backtest claims fail in ways no LLM metric sees: leakage, overfitting
+and look-ahead. These gates are **pytest tests, blocking, run in CI** — never inside a
+pre-commit hook (a hook that runs a backtest gets bypassed with `--no-verify`).
+
+| Gate | Test (named in the scope) | What it proves |
+|---|---|---|
+| Knowledge-time features | `test_no_lookahead` / feature table tests | every feature carries `available_at` ≤ the decision time |
+| Purged walk-forward + embargo | `test_ml_purging` | no training event's label window overlaps the test window; 5-day embargo |
+| Calibration inside the train window only | `test_calibration_train_only` | Platt/isotonic never sees test-fold data |
+| Pre-registration before the holdout | file committed *before* the sealed split is opened | the hypothesis wasn't fitted to the result |
+| False-discovery control | every model × feature set × config joins the BH-FDR family | no cherry-picked winner |
+| Ships only if | holdout lift vs the best rule has a 95% CI excluding 0 | otherwise publish the ML result as **REJECTED** |
+
+- Report **AUC-PR, Brier score, calibration curve, precision@k and lift vs base rate**.
+  Report accuracy only next to the class balance.
+- **"No combination validates" is a valid, publishable result.** The gate exists to make
+  that answer cheap to reach honestly.
+- Output is a calibrated probability, never a position size or a return (AFC); Crucible
+  adds its engine-parity, sealed OOS vault and overfitting-budget gates (SignalCore §6).
+
+## 🧱 Data-Quality Gates (DataVault, PostCheck marts)
+
+Warehouse-side tests live in dbt, not in pytest: `unique` / `not_null` / `relationships` /
+`accepted_values`, **enforced contracts** on marts, **unit tests** on transformation logic,
+and **source freshness**. They run in `dbt build` in CI. See `dbt-sql.mdc`.
 
 ---
 
@@ -376,16 +890,24 @@ task_completion  = TaskCompletionMetric(threshold=0.8)
 - name: Run AI evaluation
   run: uv run deepeval test run tests/test_eval.py
   env:
-    # Provider-agnostic: set the judge for the project. Use a LOCAL Ollama judge
-    # for finance/proprietary eval data; a cloud key only for public data.
-    DEEPEVAL_MODEL: ${{ vars.DEEPEVAL_JUDGE }}   # e.g. ollama/qwen3.5 or anthropic/claude-sonnet-4-6
-    ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}   # only if judge is cloud
+    # The judge comes from settings (conftest `judge` fixture), not from DeepEval defaults.
+    # There is no DEEPEVAL_MODEL variable — setting one does nothing.
+    APP_EVAL_JUDGE_PROVIDER: ${{ vars.EVAL_JUDGE_PROVIDER }}   # anthropic | gemini | ...
+    APP_EVAL_JUDGE_MODEL: ${{ vars.EVAL_JUDGE_MODEL }}
+    APP_ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}   # only if the judge is cloud
+    DEEPEVAL_TELEMETRY_OPT_OUT: "1"
+    CONFIDENT_OPEN_BROWSER: "0"
 ```
 
 - The eval step is **merge-blocking**: a score regression fails the build, and the branch
   protection rule requires a passing CI run. This is what "eval-first with blocking gates"
   means in practice — not a report you read afterwards.
-- Results logged to `logs/evaluation/` for the README metrics table
+- **A local Ollama judge cannot run on a GitHub-hosted runner.** If the judge policy is
+  local, the LLM-judged gate runs via `make eval` before the PR (or on a self-hosted
+  runner) and CI runs the deterministic gates. The README must say which.
+- Scratch results land in `logs/evaluation/`; the run a README number is quoted from is
+  copied to `runs/<run_id>/eval_results.json` beside its manifest (logs are disposable,
+  provenance is not)
 - README carries an evaluation-metrics table showing latest scores, under **① Production**
   per the README structure in `architecture-docs.mdc`
 
@@ -400,6 +922,17 @@ task_completion  = TaskCompletionMetric(threshold=0.8)
 - [ ] `eval_dataset.json` has 30+ test cases incl. adversarial and PII-probing inputs
 - [ ] `uv run deepeval test run tests/test_eval.py` passes
 - [ ] Scores meet project-specific thresholds (raised bar for AFC and Crucible)
+- [ ] `HallucinationMetric` threshold expressed in the installed version's direction
+      (DeepEval 4.3: 0.85 / 0.90 minimum consistency)
+- [ ] Judge built explicitly from `settings`; judge provider ≠ generator provider (or a
+      cross-judge κ is reported)
 - [ ] Judge routing correct — local Ollama for finance/proprietary eval data
-- [ ] Results logged to `logs/evaluation/`
+- [ ] PII-in-logs covered by the **end-to-end** sink test (console, JSON stderr, JSONL file), not only `capture_logs`
+- [ ] No `locals` in any logged traceback (asserted in the sink test)
+- [ ] CLI contract tests: exit codes, one green `[succeeded]` line on stdout, errors on stderr, traceback only with `--traceback` (scrubbed), `--json` parses, `LOG_FORMAT=json` is pure JSON
+- [ ] Published runs have a manifest test; report headers carry their versions (PostCheck)
+- [ ] CI replays recorded HTTP/LLM fixtures (`--record-mode=none`); cassettes contain no keys
+- [ ] Coverage floor met (`--cov-fail-under=80`; AFC guardrails 90%)
+- [ ] AFC / Crucible: purging, train-only calibration and no-look-ahead tests present
+- [ ] Published eval results saved to `runs/<run_id>/` with the manifest
 - [ ] README evaluation metrics table updated

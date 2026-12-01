@@ -10,7 +10,7 @@ All context you need has already been injected above this text by
 
 **Do not attempt to load any of it yourself.** This body contains no `!` blocks and no
 `@` references by design: command-template substitution is single-pass, so either would
-arrive as literal text and silently never run (ADR-0001).
+arrive as literal text and silently never run (ADR-003, `command-context-loading`).
 
 **Check the context first.** If a block above is missing, empty, or shows a line
 beginning `CONTEXT_ERROR`, **STOP and report which one**. Do not infer, reconstruct, or
@@ -35,8 +35,12 @@ Write a complete Issue following the template, including:
 - Acceptance criteria (explicit, testable checkboxes)
 - Edge cases — including idempotency where data is touched
 - Validation / smoke-test plan using the uv-native commands
-  (`uv sync --frozen` · `uv run pytest -q` · `uv run ruff check` · `uv run mypy src/` ·
-  `uv run deepeval test run tests/test_eval.py` if the project has eval gates)
+  (`uv sync --locked` · `uv run pytest -q` · `uv run ruff check` ·
+  `uv run ruff format --check` · `uv run mypy src/` ·
+  `uv run deepeval test run tests/test_eval.py` if the project has eval gates ·
+  `uv run dbt build` if it has dbt models). `--locked`, never `--frozen` — only `--locked`
+  fails on a stale lock (CORRECTION 65); if the `ISSUE TEMPLATE` block says `--frozen`,
+  write `--locked` and flag the template line.
 - Data & security: synthetic data only, `SecretStr` credentials, config via `settings`,
   privacy-first provider routing
 - Suggested labels — from the `APPROVED LABELS` block ONLY — one sentence each on why

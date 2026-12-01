@@ -11,7 +11,7 @@ does not use it (ADR-0006). Everywhere below, `<n>` means the number on that lin
 
 **Do not attempt to load any context yourself.** This body contains no `!` blocks and no
 `@` references by design: substitution is single-pass, so either would arrive as literal
-text and silently never run (ADR-0001).
+text and silently never run (ADR-003, `command-context-loading`).
 
 **Check the context first.** If a block is missing, empty, or shows a line beginning
 `CONTEXT_ERROR`, **STOP and report which one**. Do not infer, reconstruct, or reason
@@ -36,13 +36,19 @@ template's structure exactly.
   and `architecture.dsl` if containers or boundaries change
 - **Execution Steps:** ordered, each ending with "STOP and report diff"
 - **Acceptance Criteria:** from the Issue + "no breaking changes" + "output compatible
-  with downstream" + "`uv.lock` in sync if deps changed"
+  with downstream" + "`uv.lock` in sync if deps changed"; for a CLI/command change also
+  "exit codes and the stdout/stderr split covered by a CLI contract test"
+  (`cli-patterns.mdc`), and for a change that publishes a number, "run manifest written"
 - **Edge Cases:** from the Issue + any found while reviewing the codebase; include
   idempotency (a retried write needs an idempotency key) where data is touched
 - **Validation Commands:** the uv-native set —
-  `uv sync --frozen` · `uv run python -c "import <package>"` · `uv run ruff check` ·
+  `uv sync --locked` · `uv run python -c "import <package>"` · `uv run ruff check` ·
   `uv run ruff format --check` · `uv run mypy src/` · `uv run pytest -q` ·
-  `uv run deepeval test run tests/test_eval.py` (if the project has eval gates)
+  `uv run deepeval test run tests/test_eval.py` (if the project has eval gates) ·
+  `uv run dbt build` (if the project has dbt models).
+  Use `--locked`, never `--frozen`: only `--locked` fails on a stale `uv.lock`
+  (CORRECTION 65). If the `BRIEF TEMPLATE` block still shows `--frozen`, use `--locked`
+  anyway and flag the template line in your report.
 - **Deliverable Summary** and **Stop Conditions:** keep the standard formats, including
   commit-gate status and the stop conditions for proprietary data reaching this harness
   and for a destructive edit without a capability audit
