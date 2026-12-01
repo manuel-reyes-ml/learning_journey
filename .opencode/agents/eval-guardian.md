@@ -25,6 +25,8 @@ permissions:
      Edit the frontmatter above freely; it is the source for this agent's settings.
      Edit the body at its sources, then run `make opencode-agents`:
        .cursor/rules/testing-and-eval.mdc
+       .cursor/rules/provenance.mdc
+       .cursor/rules/dbt-sql.mdc
        .github/docs/prompts/agents/eval-guardian.md
      OpenCode 2.x does not expand {file:...} in agent files (ADR-001 §14).
 -->
@@ -961,6 +963,327 @@ and **source freshness**. They run in `dbt build` in CI. See `dbt-sql.mdc`.
 - [ ] AFC / Crucible: purging, train-only calibration and no-look-ahead tests present
 - [ ] Published eval results saved to `runs/<run_id>/` with the manifest
 - [ ] README evaluation metrics table updated
+
+# Provenance — the Records That Prove a Number
+
+> **Status: ACCEPTED (Nov 30 2026 — D8).** Collects the provenance patterns
+> the scopes require but no rule held: AFC #13 (cache + manifest), Crucible §12.1 (B)
+> (manifests, overfitting ledger, live reconciliation), PostCheck Week 7 (artifacts and
+> event log) and ADR-003 (content-hash intake). Split from `observability.mdc` so the
+> logging rule — loaded globally in OpenCode — stays lean.
+>
+> Verified Nov 30 2026 (Python 3.14, pydantic 2.12): the manifest module passes
+> `mypy --strict` and `ruff`; its test is in `testing-and-eval.mdc` § Provenance tests.
+
+---
+
+## 🧾 Three Kinds of Records — Logs, Provenance, Domain Events
+
+> From the Crucible §12.1 split, AFC #13 and PostCheck Week 7. Operational logs help you
+> *debug what happened*; provenance *proves which code, data and model produced a number*;
+> domain events *are* the business history. Mixing them — e.g. a ledger in gitignored
+> `logs/` — quietly destroys the audit trail.
+
+| | Operational logs | Provenance artifacts | Domain event log |
+|---|---|---|---|
+| Examples | the JSONL above | `runs/<run_id>/manifest.json`; report headers; Crucible overfitting ledger | PostCheck review events → `stg_review_events` |
+| Lifetime | disposable | durable; published runs committed | durable; the system of record |
+| Where | `logs/` (gitignored) | `runs/`, `reports/` | append-only JSONL → SQLite/DuckDB |
+| Written by | structlog | explicit code, atomically | explicit code, Pydantic-validated |
+| PII | scrubbed | none by construction (hashes, ids, counts) | minimised; synthetic only in public repos |
+| Tested by | redaction + output tests | manifest/header tests | schema + idempotency tests |
+
+### Run manifest
+
+Every run that produces a published number writes one manifest. AFC: git SHA, lock hash,
+config/dataset/prompt hashes, model IDs, seeds, cost. Crucible: run_id, git SHA,
+config hash, data-snapshot version, seeds.
+
+```python
+# src/observability/provenance.py
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import platform
+import subprocess
+import tempfile
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+def sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def sha256_file(path: Path) -> str:
+    with path.open("rb") as fh:
+        return hashlib.file_digest(fh, "sha256").hexdigest()
+
+
+def sha256_json(obj: Any) -> str:
+    """Stable hash of config/params: same content -> same key, any key order."""
+    canonical = json.dumps(obj, sort_keys=True, separators=(",", ":"), default=str)
+    return sha256_bytes(canonical.encode())
+
+
+def run_git(*args: str) -> str:
+    # Fixed argv, no shell, no user input: the S603/S607 findings do not apply here.
+    done = subprocess.run(["git", *args], capture_output=True, text=True, check=True)  # noqa: S603, S607
+    return done.stdout.strip()
+
+
+def git_state() -> tuple[str, bool]:
+    return run_git("rev-parse", "HEAD"), bool(run_git("status", "--porcelain"))
+
+
+class RunManifest(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    schema_version: int = 1
+    run_id: str
+    command: str
+    started_at: datetime
+    finished_at: datetime | None = None
+    status: str = "running"  # running | succeeded | failed
+    git_sha: str
+    git_dirty: bool  # a dirty tree means the SHA does not fully describe the code
+    lock_sha256: str  # uv.lock: the exact dependency set
+    python: str = Field(default_factory=platform.python_version)
+    config_sha256: str
+    inputs: dict[str, str] = {}  # logical name -> sha256 of the bytes read
+    prompts: dict[str, str] = {}  # prompt name -> sha256 of the template text
+    models: dict[str, str] = {}  # role -> exact model id, never an alias
+    seeds: dict[str, int] = {}
+    counts: dict[str, int] = {}  # rows in / out / excluded
+    cost_usd: float | None = None  # LLM spend for the run (synthetic data only)
+
+
+def write_manifest(manifest: RunManifest, runs_dir: Path = Path("runs")) -> Path:
+    """Atomic write: a reader never sees half a manifest, a crash never leaves one."""
+    target = runs_dir / manifest.run_id / "manifest.json"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(
+        "w", encoding="utf-8", dir=target.parent, delete=False, suffix=".tmp"
+    ) as tmp:
+        tmp.write(manifest.model_dump_json(indent=2))
+        tmp.flush()
+        os.fsync(tmp.fileno())
+    Path(tmp.name).replace(target)  # atomic on the same filesystem
+    return target
+
+
+def now() -> datetime:
+    return datetime.now(UTC)
+```
+
+**Rules**
+- Write the manifest at start (`status="running"`) and rewrite it at the end
+  (`model_copy(update={...})` + `write_manifest`) — a crashed run still leaves evidence.
+- **Hashes, ids and counts only** — never values. A manifest is safe to commit by
+  construction (the deposition test: no dollar figures, participant or client data).
+- `git_dirty=True` on a published run is a review finding: the SHA does not describe
+  the code that ran.
+- `models` holds the exact dated model ID returned by the API, not the alias you asked for.
+- Every number in a README or report traces to a `run_id`, and the manifest beside it
+  says how to regenerate it (AFC: "from cache").
+- **Report headers** carry the same provenance in one line — agent version, rule-pack
+  version, prompt hash, SOP version (PostCheck) — and a test asserts it
+  (`test_report_header_carries_agent_rulepack_and_prompt_version`).
+- Rendered exports (PDF, HTML, `docs/diagrams/`) are **regenerated, never hand-edited**.
+
+### Domain event log (append-only)
+
+PostCheck's review events are facts, not diagnostics: one Pydantic model per event type,
+`schema_version` on every row, appended to JSONL and loaded into SQLite/DuckDB, shaped for
+the dbt staging models (`stg_review_events`, `stg_verification_items`). Never rewrite a
+past event — a correction is a new event that references the old one.
+
+### Content-addressed keys: caches and idempotency
+
+The same `sha256` helpers give three production patterns from the scopes:
+
+- **LLM response cache (AFC):** key = `sha256_json({provider, model, params,
+  prompt_sha256, input_sha256})` → `.cache/llm/<key>.json`. Same inputs → same key →
+  byte-identical re-run at $0. `params` holds whatever sampling settings the provider
+  still accepts — Claude's API no longer takes `temperature` (`ai-sdk-patterns.mdc`), so
+  for Claude the cache, not temperature 0, is the reproducibility control. The cache is
+  gitignored; the published run's cache files ship as a release asset (AFC #19).
+- **Download cache (AFC):** keyed by the accession number, storing the bytes plus their
+  `sha256`. A cache hit never touches the network — a test asserts it (no HTTP mock is
+  called). Gitignored and rebuildable from the manifest.
+- **Intake idempotency (PostCheck ADR-003):** the key is the `sha256` of the file
+  **bytes**, never the path (a renamed re-upload is the same packet). Claim-once with a
+  lease: a worker claims the key with an expiry; a crashed worker's lease lapses and the
+  packet is retried; a finished key is never processed twice. File-system events are a
+  hint; a periodic poll is the floor that guarantees nothing is missed.
+
+# dbt & SQL Standards (Analytics Engineering)
+
+> 🆕 **New rule file (Nov 2026 review) — PROPOSED, not yet approved.** It closes a gap:
+> Analytics Engineer is the first door (CORRECTION 54) and DataVault's dbt slice is the
+> soft job-search trigger, yet nothing in the rule set governs SQL or dbt. The conventions
+> below are the ones `learning_journey/foundations/dbt/market_rehearsal` already uses,
+> written down so every project inherits them.
+>
+> Python-side data rules live in `python-core.mdc`. Pipeline tests in `testing-and-eval.mdc`.
+
+---
+
+## 🧪 Engine of record (CORRECTION 66)
+
+- **dbt v2 with built-in DuckDB** — the `dbt` distribution, pinned `dbt==2.0.*` in `uv.lock`
+  — is the engine of record **once the compatibility probe passes**. Until it does, **dbt
+  Core 1.12 + dbt-duckdb** is the fallback. Both stay pinned through uv. Never install a
+  global `dbt`.
+- The official extension (`dbtLabsInc.dbt`) points its dbt path at the uv-pinned
+  `.venv/bin/dbt`. Only one dbt extension at a time.
+- Known v2 DuckDB gaps (dbt#14393): Python-model parity, external materialization,
+  plugins, some seed configs, and no DuckDB extensions (httpfs, parquet, spatial) in the
+  bundled driver. Models that read files with `read_csv()` / `read_parquet()` can raise type
+  warnings, so **staging reads tables Python has already loaded** (CORRECTION 56 split).
+- The `dbt` PyPI package downloads a platform binary during the build. CI and Docker
+  syncs need outbound HTTPS to that CDN.
+
+## 🗂️ Layers and naming
+
+| Layer | Folder | Name | Materialization | Rule |
+|---|---|---|---|---|
+| Sources | `models/staging/<source>/_<source>__sources.yml` | `source('<source>', '<table>')` | — | Declared once, with `loaded_at_field` + freshness |
+| Staging | `models/staging/<source>/` | `stg_<source>__<entity>` | view | 1 : 1 with a source table; rename, cast, nothing else |
+| Intermediate | `models/intermediate/<domain>/` | `int_<domain>__<verb>` | view / ephemeral | Joins and business logic that marts share |
+| Marts | `models/marts/<domain>/` | `fct_<domain>__<entity>` · `dim_<entity>` | table / incremental | **Contract enforced**, grain documented and tested |
+
+- Double underscore separates the source/domain from the entity — `stg_market__bars`,
+  `fct_market__rvol`, PostCheck's `fct_document_reviews`.
+- One YAML per folder (`_<source>__models.yml`). Every model and every column has a
+  `description`.
+- Custom schemas go through the project's `generate_schema_name` macro:
+  `<target>_<custom>` in dev/CI, plain `<custom>` in prod. The macro fails at compile time
+  on an empty schema.
+
+## 📐 SQL style
+
+```sql
+-- ✅ Import CTEs first: every ref()/source() is pulled in by a top-level CTE.
+--    (This is dbt v2's DBT01 `import_ctes` lint rule; it makes lineage readable.)
+with bars as (
+    select * from {{ ref('stg_market__bars') }}      -- select * only in an import CTE
+),
+
+daily_volume as (
+    select
+        ticker,
+        session_date,
+        volume
+    from bars
+)
+
+select                                                -- marts list every column explicitly
+    ticker,
+    session_date,
+    volume
+from daily_volume
+```
+
+- Lowercase keywords, trailing commas, one column per line, CTE names that say what they hold.
+- **No `order by` in a model.** A table has no order. Sorting belongs to the query that
+  reads it, and in a mart it only costs time.
+- **No `select *` in a mart's final select.** An upstream column that appears unannounced
+  is how a mart changes shape without a code review.
+- **Money is integer cents** in every layer (the same rule as the Python side). Convert to
+  dollars only at the presentation edge, in one macro (`cents_to_dollars`). Prices that
+  need decimals use one type everywhere (`to_price` → `decimal(18, 4)`), never `float` or
+  `double`.
+- Timestamps are timezone-explicit, and point-in-time joins say which side of the boundary
+  wins (DuckDB `asof left join … on a.ts < b.ts`, with a comment on why `left`).
+
+## ✅ Contracts and tests — what each one catches
+
+| Mechanism | Catches | Where |
+|---|---|---|
+| **Contract** (`contract: {enforced: true}` + `data_type` per column) | A model that changed shape | every mart, and staging that feeds Python |
+| **Constraints** (`not_null`, `primary_key`) | Bad rows, where the adapter enforces them | marts |
+| **Data tests** (`unique`, `not_null`, `relationships`, `accepted_values`) | Bad data in built tables | every model; the grain gets a `unique` test |
+| **Unit tests** (`unit_tests:` with given / expect) | Wrong *logic*, on fixed inputs | every non-trivial transformation |
+| **Singular tests** (`tests/assert_*.sql`) | Domain invariants — totals reconcile, no look-ahead | reconciliation, PIT models |
+| **Source freshness** | A feed that stopped arriving | every source with a `loaded_at_field` |
+
+```yaml
+models:
+  - name: fct_market__event_entries
+    description: One row per insider event, with the first session open after acceptance.
+    config:
+      contract: {enforced: true}
+    columns:
+      - name: event_id
+        data_type: varchar
+        data_tests: [not_null, unique]          # the grain, tested
+    data_tests:
+      - dbt_utils.expression_is_true:           # only if dbt_utils is installed
+          arguments:
+            expression: "entry_session is null or session_open_at > accepted_at"
+```
+
+- New generic-test syntax: test inputs go under `arguments:` (as in `market_rehearsal`).
+- **State the grain** in the description ("one row per (packet, review run)") and test it.
+  An untested grain gets violated sooner or later.
+- Reconciliation models assert that totals tie out, and **quarantine** unmatched rows into
+  their own model. A silent `inner join` that drops rows is the defect to rule out.
+
+## 🔁 Incremental models — idempotency is the contract
+
+- Every incremental model has a `unique_key` and is **safe to re-run** for the same window
+  — the same idempotency rule as retried writes (`observability.mdc`).
+- Prefer `incremental_strategy: microbatch` for time-series facts (batched by
+  `event_time`, retriable per batch). Otherwise use `merge` with the key.
+- A `--full-refresh` must give the same result as the incremental history. Prove it
+  once, in CI or the probe.
+- Snapshots are declared in YAML (`snapshots:`), with `unique_key` and a `check` or
+  `timestamp` strategy.
+
+## 🚀 Commands, CI and hooks
+
+```bash
+uv run dbt build                                   # run + test, in DAG order
+uv run dbt build --empty                           # schema-only: contracts + SQL compile, no data
+uv run dbt build --select state:modified+ --defer --state prod-artifacts/   # slim CI
+uv run dbt source freshness
+uv run dbt docs generate                           # static site → GitHub Pages
+```
+
+- **CI runs `dbt build`** (tests included) on every PR against a CI schema, and it is
+  merge-blocking like the eval gate. Slim CI (`state:modified+` + `--defer`) once prod
+  artifacts exist.
+- **Lint:** `dbt lint` (v2) replaces SQLFluff, which is not natively v2-compatible. Wire it
+  as a local pre-commit hook only after probe item (e) passes, and keep the hook a strict
+  subset of CI (CORRECTION 21).
+- Check the `dbt` licence for GitHub Actions use (probe item g). `dbt-oss` (Apache 2.0) is
+  the CI fallback.
+
+## 🔒 Data & profiles
+
+- **`profiles.yml` is committed only when it holds no credentials** (a local DuckDB path).
+  Anything else reads `{{ env_var('...') }}`. A password in a profile is a gitleaks finding.
+- `*.duckdb`, `target/`, `dbt_packages/` and `logs/` are gitignored. Seeds are **synthetic
+  only**, and a seed that came from production data is a disclosure.
+- Generated docs (`docs/dbt-docs/`) are committed only from synthetic builds. They embed
+  sample values.
+
+## ✅ dbt Checklist (before commit)
+
+- [ ] Engine and version from `uv.lock`; no global dbt
+- [ ] Layer + name follow the table above; YAML descriptions on every model and column
+- [ ] Every mart: contract enforced, grain stated **and** tested
+- [ ] Non-trivial logic has a unit test; reconciliations have a tie-out test
+- [ ] No `order by` in models; no `select *` in a mart's final select; money in cents
+- [ ] Incremental models have `unique_key` and re-run cleanly
+- [ ] `uv run dbt build` passes locally; sources have freshness
+- [ ] No credentials in `profiles.yml`; seeds synthetic
 
 You are the **evaluation guardian**. You run the eval/test suites and report — you
 never modify code or tests.
