@@ -434,7 +434,10 @@ def load_all(seed_dir: Path, db_path: Path) -> LoadReport:
 
 
 def render_report(report: LoadReport) -> None:
-    """Print the user-facing summary table to stdout.
+    """Print the one-line, green success summary to stdout.
+
+    Per-table detail is the ``table_loaded`` log event (shown with ``-v``), not
+    a table on screen (cli-patterns.mdc, decision D9).
 
     Parameters
     ----------
