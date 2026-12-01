@@ -34,6 +34,16 @@ template's structure exactly.
 - **Files to Change:** table of exact paths, change type, reason per file — include
   `docs/adr/000N-….md` if this task involves a decision with a real rejected alternative,
   and `architecture.dsl` if containers or boundaries change
+- **Rules to Read First:** one row per specialist rule that matches a file in
+  **Files to Change** — never the three OpenCode always loads (`python-core`,
+  `observability`, `project-scaffold`):
+  - `cli.py`, `errors.py`, `__main__.py`, `scripts/`, `commands/` → `cli-patterns.mdc`
+  - `*.sql`, `dbt_project.yml`, dbt `models/` → `dbt-sql.mdc`
+  - run manifests, caches, event logs, intake, `runs/`, `reports/` → `provenance.mdc`
+  - `tests/`, eval suites → `testing-and-eval.mdc`
+  - LLM calls, prompts, guardrails, MCP tools → `ai-sdk-patterns.mdc`
+  - Streamlit `app/` → `streamlit-patterns.mdc`
+  - ADRs, `architecture.dsl`, README → `architecture-docs.mdc`
 - **Execution Steps:** ordered, each ending with "STOP and report diff"
 - **Acceptance Criteria:** from the Issue + "no breaking changes" + "output compatible
   with downstream" + "`uv.lock` in sync if deps changed"; for a CLI/command change also
