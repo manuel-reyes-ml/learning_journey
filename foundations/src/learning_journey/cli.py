@@ -46,7 +46,7 @@ from rich.console import Console
 from rich.text import Text
 
 from learning_journey.errors import AppError, ExitCode
-from learning_journey.logging_setup import configure_logging, get_logger
+from learning_journey.logging_setup import configure_logging, get_logger, scrub, scrubbed_traceback
 
 __all__ = [
     "add_observability_args",
@@ -171,18 +171,18 @@ def print_error(
     hint: Regenerate the seed files, then rerun this loader.
     """
     label = f"error[{code}]" if code else "[error]"
-    err.print(Text.assemble((label, "bold red"), ": ", message), soft_wrap=True)
+    err.print(Text.assemble((label, "bold red"), ": ", scrub(message)), soft_wrap=True)
     if details:
         width = max(len(key) for key in details) + 1
         for key, value in details.items():
             err.print(
-                Text.assemble(" ", (f"{key}:".ljust(width), "dim"), " ", str(value)),
+                Text.assemble(" ", (f"{key}:".ljust(width), "dim"), " ", scrub(str(value))),
                 soft_wrap=True,
             )
     if hint:
-        err.print(Text.assemble(" ", ("hint", "bold cyan"), ": ", hint), soft_wrap=True)
+        err.print(Text.assemble(" ", ("hint", "bold cyan"), ": ", scrub(hint)), soft_wrap=True)
     if note:
-        err.print(Text.assemble(" ", ("note", "bold"), ": ", note), soft_wrap=True)
+        err.print(Text.assemble(" ", ("note", "bold"), ": ", scrub(note)), soft_wrap=True)
 
 
 def run(
@@ -263,10 +263,11 @@ def run(
     #   Python 3.14 adds uuid.uuid7(), which is random but also sorts by time.
     # - .hex is the same ID as 32 hex characters without the dashes:
     #   52df94f0-c597-4877-… becomes 52df94f0c5974877…
-    # - [:12] keeps the first 12 characters, which is 48 bits. The cut is
-    #   deliberate: character 13 is always 4 (the version marker), so the
-    #   first 12 characters are all random.
-    run_id = uuid.uuid7().hex[:12]
+    # - Keep all 32 characters. In a UUIDv7 the FIRST 48 bits (12 hex characters)
+    #   are the Unix time in milliseconds, so a [:12] slice is a timestamp, not an
+    #   ID: two runs in the same millisecond would share it. (The random part of a
+    #   uuid7 is at the end; the "first 12 are random" rule was true for uuid4.)
+    run_id = uuid.uuid7().hex
     with structlog.contextvars.bound_contextvars(run_id=run_id, command=name):
         log.debug("command_started")
         try:
@@ -296,7 +297,9 @@ def run(
                 note=_log_note(log_file, run_id),
             )
             if show_traceback:
-                err.print_exception(show_locals=False)  # never print locals: PII
+                # Coloured Rich traceback, built from a scrubbed trace: print_exception()
+                # would print the exception message raw. Locals are never printed.
+                err.print(scrubbed_traceback(exc, width=err.width))
             return ExitCode.FAILURE
 
         log.info("command_succeeded")
