@@ -6,54 +6,78 @@
     4. has the ability to execute those drop statements
 #}
 
-{% macro clean_stale_models(database=target.database, legacy_schemas=['analytics', 'dbt_mreyes'], dry_run=true) %}
-    {#- dbt parses first; only run queries at execution time -#}
-    {% if not execute %}{{ return('') }}{% endif %}.
+{% macro clean_stale_models(database=target.database, legacy_schemas=['analytics'], dry_run=true) %}
+{#  ① Like: def clean_stale_models(database=target.database, legacy_schemas=["analytics"], dry_run=True):
+       target.database = "market" (from profiles.yml). Keyword args can be overridden with --args. #}
 
-    {#- 1. Schemas + relations dbt manages NOW (already resolved by generate_schema_name) -#}
+    {% if not execute %}{{ return('') }}{% endif %}
+{#  ② dbt parses every macro before running anything (execute = False at that point).
+       This guard makes sure no SQL is sent during parsing. #}
+
     {% set managed_schemas = [] %}
     {% set keep_relations = [] %}
+{#  ③ Created OUTSIDE the loop so the appends survive (see the scoping gotcha in section 2.3). #}
+
     {% for node in graph.nodes.values()
-        if node.resource_type in ['model', 'seed', 'snapshot']
-        and node.config.materialized != 'ephemeral' %}{#- ephemeral = never built in the DB -#}
+         if node.resource_type in ['model', 'seed', 'snapshot']
+         and node.config.materialized != 'ephemeral' %}
+{#  ④ Loop over every node dict, but only ones that create a real object in DuckDB. #}
+
         {% do managed_schemas.append(node.schema) %}
+{#  ⑤ Collect WHERE dbt builds today, e.g. "staging", "marts". #}
+
         {% do keep_relations.append((node.schema ~ '.' ~ node.alias) | lower) %}
+{#  ⑥ Collect WHAT dbt builds today, e.g. "staging.stg_prices".
+       ~ joins strings; | lower makes the comparison case-insensitive. #}
     {% endfor %}
 
-    {#- 2. Never drop declared sources (raw data loaded outside dbt) -#}
     {% for src in graph.sources.values() %}
         {% do keep_relations.append((src.schema ~ '.' ~ src.identifier) | lower) %}
     {% endfor %}
+{#  ⑦ Add every declared source to the keep list, e.g. "raw.prices". It is never dropped. #}
 
     {% set schemas = (managed_schemas + legacy_schemas) | unique | list %}
+{#  ⑧ WHERE to look = current schemas + retired ones (analytics), without duplicates.
+       Result: ['marts', 'staging', 'analytics'] #}
+
     {{ log('Schemas scanned: ' ~ schemas | join(', '), info=true) }}
 
     {% set get_drop_commands_query %}
-    {#- ACTUAL vs EXPECTED: let DuckDB find what exists but isn't expected -#}
         select
             case when table_type = 'VIEW' then 'VIEW' else 'TABLE' end as drop_type,
+{#  ⑨ information_schema returns 'BASE TABLE' or 'VIEW'; DROP needs 'TABLE' or 'VIEW'. #}
             'DROP ' || drop_type || ' IF EXISTS "' || table_catalog || '"."'
-            || table_schema || '"."' || table_name || '";' as drop_sql
+                || table_schema || '"."' || table_name || '";' as drop_sql
+{#  ⑩ Builds the DROP statement inside SQL. || is SQL string concatenation.
+       Reusing the alias drop_type in the same SELECT works in DuckDB (not in Postgres). #}
         from information_schema.tables
         where table_catalog = '{{ database }}'
-        and table_schema in ('{{ schemas | join("', '") }}')
-        and lower(table_schema || '.' || table_name)
-            not in ('{{ keep_relations | join("', '") }}')
-        order by drop_type desc  -- views first, then tables
+{#  ⑪ No "market." prefix: information_schema is global in DuckDB (the error from earlier). #}
+          and table_schema in ('{{ schemas | join("', '") }}')
+{#  ⑫ Only look in the schemas from step ⑧. #}
+          and lower(table_schema || '.' || table_name)
+              not in ('{{ keep_relations | join("', '") }}')
+{#  ⑬ THE KEY LINE: whatever exists in DuckDB but isn't expected by the code is stale. #}
+        order by drop_type desc
+{#  ⑭ 'VIEW' > 'TABLE' alphabetically, so views are dropped first. #}
     {% endset %}
 
-    {{ log('\nGenerating cleanup queries...\n', info=true) }}
     {% set drop_queries = run_query(get_drop_commands_query).columns['drop_sql'].values() %}
+{#  ⑮ Run the SQL. run_query returns an agate Table (like a DataFrame);
+       .columns['drop_sql'].values() works like df['drop_sql'].tolist(). #}
+
     {% if drop_queries | length == 0 %}{{ log('No stale objects found.', info=true) }}{% endif %}
+
     {% for query in drop_queries %}
         {% if dry_run %}
             {{ log('[dry run] ' ~ query, info=true) }}
+{#  ⑯ Default: print only, change nothing. #}
         {% else %}
             {{ log('Dropping: ' ~ query, info=true) }}
             {% do run_query(query) %}
+{#  ⑰ Only with --args '{dry_run: false}': actually drops the objects. #}
         {% endif %}
     {% endfor %}
-
 {% endmacro %}
 
 -- In DuckDB, information_schema isn't inside your market database. It's a global view that lives
