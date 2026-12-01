@@ -1,4 +1,5 @@
 {% macro grant_select(schema=target.schema, role=target.role) %}
+    {% if not execute %}{{ return('') }}{% endif %}
 
     {% set sql %}
     grant usage on schema {{ schema }} to role {{ role }};
