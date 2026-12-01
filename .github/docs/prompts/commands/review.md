@@ -7,6 +7,9 @@ All context you need has already been injected above this text by
 `@` references by design: command-template substitution is single-pass, so either would
 arrive as literal text and silently never run (ADR-003, `command-context-loading`).
 
+Path-scoped rules don't load in this context — Read the .cursor/rules/*.mdc whose globs
+match the changed files first.
+
 **Check the context first.** If a block above is missing, empty, or shows a line
 beginning `CONTEXT_ERROR`, **STOP and report which one**. Do not infer, reconstruct, or
 reason from the rules files in place of the missing output.
