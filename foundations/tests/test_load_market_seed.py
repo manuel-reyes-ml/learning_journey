@@ -109,7 +109,8 @@ class TestHappyPath:
         assert run(seed_dir, tmp_path) == ExitCode.SUCCESS
 
         captured = capsys.readouterr()
-        assert "bars_daily" in captured.out
+        assert captured.out.startswith("[succeeded] Loaded ")  # the one summary line
+        assert captured.out.count("\n") == 3  # no per-table lines: those are -v logs
         assert captured.err == ""  # nothing to report, so stderr stays silent
 
         with duckdb.connect(str(tmp_path / "m.duckdb"), read_only=True) as con:
