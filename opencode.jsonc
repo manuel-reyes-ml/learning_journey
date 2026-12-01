@@ -390,10 +390,10 @@
   //   Never edit a body by hand — pre-commit and CI reject drift.
   // The `instructions` list above is different: it DOES load in 2.x (same probe).
   //
-  //   eval-guardian.md    -> testing-and-eval.mdc
+  //   eval-guardian.md    -> testing-and-eval.mdc + provenance + dbt-sql
   //   docs-sync.md        -> architecture-docs.mdc
   //   docs-fix.md         -> architecture-docs.mdc + git-workflow.mdc
-  //   security-auditor.md -> observability.mdc + ai-sdk-patterns.mdc
+  //   security-auditor.md -> observability.mdc + ai-sdk-patterns.mdc + cli-patterns
   //   pattern-scout.md    -> ai-sdk-patterns.mdc
   //   learn.md            -> learning-mode.mdc            (mode: primary, Tab-selectable)
   //
@@ -415,5 +415,5 @@
   // That is intentional and harmless — a subagent runs in its own context, so
   // there is no double-load in a single window.
   //
-  // Cursor loads all nine rules by glob automatically; nothing extra is needed there.
+  // Cursor loads all twelve rules by glob automatically; nothing extra is needed there.
 }
