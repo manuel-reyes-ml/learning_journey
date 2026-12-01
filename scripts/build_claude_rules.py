@@ -270,7 +270,7 @@ def orphans(expected: set[Path]) -> list[Path]:
     for path in sorted(OUTPUT_DIR.glob("*.md")):
         if path in expected:
             continue
-        if "GENERATED FILE - DO NOT EDIT" in path.read_text(encoding="utf-8"):
+        if "GENERATED FILE — DO NOT EDIT" in path.read_text(encoding="utf-8"):
             found.append(path)
     return found
 
@@ -298,7 +298,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         source_files = sources()
     except RuleError as exc:
-        print(f"ERROR: {exc}", sys.stderr)
+        print(f"ERROR: {exc}", file=sys.stderr)
         return 1
 
     if not source_files:
