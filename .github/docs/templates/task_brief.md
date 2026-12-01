@@ -44,6 +44,16 @@
 
 If additional files must change, **stop and justify** before proceeding.
 
+## Rules to Read First
+Read each file in full before Step 1. List only rules your session does not already load
+(OpenCode always loads `python-core`, `observability` and `project-scaffold`).
+
+| Rule | Why (which file in Files to Change it covers) |
+|------|-----------------------------------------------|
+| `.cursor/rules/<rule>.mdc` | `path/to/file.py` — [reason] |
+
+If none apply, write: "None beyond the always-loaded rules."
+
 ## Execution Steps (in order)
 ### Step 1: [Name]
 - Edit: `file.py`
