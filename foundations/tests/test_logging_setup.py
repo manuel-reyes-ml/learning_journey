@@ -173,7 +173,7 @@ def test_console_run_after_json_run_prints_summary(
     monkeypatch.delenv(LOG_FORMAT_ENV)
     _run(seed, tmp_path)
 
-    assert "bars_daily" in capsys.readouterr().out  # summary from Rich is back to stdout
+    assert capsys.readouterr().out.startswith("[succeeded] Loaded ")  # Rich is back on stdout
 
 
 def test_console_run_after_json_run_is_not_silenced(
