@@ -49,12 +49,17 @@ from __future__ import annotations
 import logging
 import logging.config
 import os
+import re
 import sys
+import traceback
+from collections.abc import Mapping
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Final, Literal
+from typing import TYPE_CHECKING, Any, Final, Literal, TextIO, cast, overload
 
 import structlog
-from structlog.typing import EventDict, Processor, WrappedLogger
+from rich.console import Console
+from rich.traceback import Trace, Traceback
+from structlog.typing import EventDict, ExcInfo, Processor, WrappedLogger
 
 from learning_journey.errors import ConfigError
 
@@ -69,6 +74,9 @@ __all__ = [
     "configure_logging",
     "get_logger",
     "redact_sensitive",
+    "scrub",
+    "scrub_pii",
+    "scrubbed_traceback",
 ]
 
 
@@ -104,6 +112,15 @@ _SENSITIVE_KEYS: Final[frozenset[str]] = frozenset(
 )
 
 _VERBOSITY_TO_LEVEL: Final[dict[int, int]] = {0: logging.WARNING, 1: logging.INFO, 2: logging.DEBUG}
+
+# Value patterns masked wherever they appear, at any depth (strings inside dicts, lists,
+# tuples, and the text of a traceback). Shapes, not meaning: a bare name still passes.
+_PII_PATTERNS: Final[tuple[tuple[re.Pattern[str], str], ...]] = (
+    (re.compile(r"\b\d{3}-\d{2}-\d{4}\b"), "***-**-REDACTED"),  # SSN, dashed
+    (re.compile(r"\b\d{9}\b"), "<9digit:redacted>"),  # SSN/TIN, bare token
+    (re.compile(r"\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b"), "<email:redacted>"),
+    (re.compile(r"\b(?:sk|api)-[A-Za-z0-9_\-]{16,}\b"), "<key:redacted>"),
+)
 
 
 # numpydoc ignore=PR02 below: the linter cannot see the __init__ inherited from logging.Filter.
@@ -172,6 +189,115 @@ def redact_sensitive(_logger: WrappedLogger, _method: str, event_dict: EventDict
     return event_dict
 
 
+# Overloads only describe the function to callers. They don't type the
+# code inside it, so they can't remove those Unknowns.
+#
+# Honest overloads. A str comes back as str and a mapping comes back as
+# dict[K, object], so your structlog processor type-checks.
+# Everything else comes back as object.
+@overload
+def scrub(value: str) -> str: ...
+
+
+# [K] declares a type variable that exists only in that one overload. The older
+# equivalent is K = TypeVar("K") at module level with the same signature.
+# Passing dict[str, object] makes K = str, so the result is dict[str, object].
+# Why it's needed: a mapping's key type must match exactly, like a list's elements.
+# I tested a plain Mapping[object, object] parameter, and Pylance rejects a dict[str, int] with:
+# Type parameter "_KT@Mapping" is invariant, but "str" is not the same as "object"
+#
+# Value types don't need to match exactly, so object works on the value side.
+# This is also why your original Mapping[object, str] overload rejected the
+# structlog event dict.
+@overload
+def scrub[K](value: Mapping[K, object]) -> Mapping[K, object]: ...
+
+
+# Why not return list[T]? It would be wrong for nested data. In a list
+# of dicts, a sensitive key's value becomes the string REDACTED, whatever
+# its original type was. A NamedTuple inside comes back as a plain tuple.
+@overload
+def scrub[T](value: list[T]) -> list[object]: ...
+
+
+@overload
+def scrub(value: tuple[object, ...]) -> tuple[object, ...]: ...
+
+
+@overload
+def scrub(value: object) -> object: ...
+
+
+# object instead of Any. object means "any value, still type-checked."
+def scrub(value: object) -> object:
+    """Mask PII patterns in a string, or in every string nested inside it.
+
+    Parameters
+    ----------
+    value : object
+        A string, a mapping, a list or tuple, or anything else (returned unchanged).
+
+    Returns
+    -------
+    object
+        The same shape, with every PII pattern replaced and the value of every
+        sensitive key replaced by `REDACTED`.
+
+    Notes
+    -----
+    Also used by `learning_journey.cli` for what Rich prints: Rich output does not
+    pass through structlog, so log redaction alone would not protect the screen.
+    """
+    if isinstance(value, str):
+        for pattern, replacement in _PII_PATTERNS:
+            value = pattern.sub(replacement, value)
+        return value
+
+    # One cast after each isinstance. It replaces the Unknown type arguments
+    # with object, which is what clears your two errors.
+    if isinstance(value, Mapping):
+        mapping = cast("Mapping[object, object]", value)
+        return {
+            k: REDACTED if str(k).lower() in _SENSITIVE_KEYS else scrub(v)
+            for k, v in mapping.items()
+        }
+    if isinstance(value, list | tuple):
+        items = cast("list[object] | tuple[object, ...]", value)
+        scrubbed = [scrub(v) for v in items]
+        return scrubbed if isinstance(items, list) else tuple(scrubbed)
+
+    return value
+
+
+def scrub_pii(_logger: WrappedLogger, _method: str, event_dict: EventDict) -> EventDict:
+    """Mask PII values in the finished event; the last step before each renderer.
+
+    `redact_sensitive` masks keys early, in the shared chain. This step runs after
+    the traceback has become text or a dict, so an SSN inside an exception message
+    is caught too. It must sit last in EVERY formatter chain.
+
+    Parameters
+    ----------
+    _logger : WrappedLogger
+        Unused; required by the processor protocol.
+    _method : str
+        Unused; required by the processor protocol.
+    event_dict : EventDict
+        The finished event.
+
+    Returns
+    -------
+    EventDict
+        A new event with every value passed through `scrub`.
+
+    Examples
+    --------
+    >>> scrub_pii(None, "error", {"event": "row_failed", "exception": "bad 123-45-6789"})
+    {'event': 'row_failed', 'exception': 'bad ***-**-REDACTED'}
+    """
+    return {key: scrub(value) for key, value in event_dict.items()}
+
+
 def _shared_processors() -> list[Processor]:
     """Build the processors applied to every event, structlog or stdlib.
 
@@ -211,6 +337,64 @@ def _shared_processors() -> list[Processor]:
     ]
 
 
+def scrubbed_traceback(exc: BaseException, *, width: int | None = None) -> Traceback:
+    """Build Rich's coloured traceback with locals off and every message scrubbed.
+
+    Parameters
+    ----------
+    exc : BaseException
+        The exception to render (its ``__traceback__`` is used).
+    width : int or None, optional
+        Panel width. Default is None: the terminal width.
+
+    Returns
+    -------
+    rich.traceback.Traceback
+        A renderable: ``err.print(scrubbed_traceback(exc))``.
+
+    Notes
+    -----
+    ``console.print_exception()`` and structlog's ``RichTracebackFormatter`` print the
+    exception message as-is. This extracts Rich's ``Trace`` first and runs `scrub` on
+    every message, note and syntax-error line, for chained and grouped exceptions too.
+    Source lines are read from the files and shown unchanged: they are code, not data.
+    """
+    trace = Traceback.extract(type(exc), exc, exc.__traceback__, show_locals=False)
+    _scrub_trace(trace)
+    return Traceback(trace, width=width, show_locals=False)
+
+
+def _scrub_trace(trace: Trace) -> None:
+    """Scrub the text of every stack in a Rich ``Trace``, in place, recursively."""
+    for stack in trace.stacks:  # one stack per chained exception (cause / context)
+        stack.exc_value = scrub(stack.exc_value)
+        stack.notes = [scrub(note) for note in stack.notes]
+        if stack.syntax_error is not None:
+            stack.syntax_error.msg = scrub(stack.syntax_error.msg)
+            stack.syntax_error.line = scrub(stack.syntax_error.line)
+        for group_member in stack.exceptions:  # ExceptionGroup members
+            _scrub_trace(group_member)
+
+
+# TextIO is a type hint that means "a stream you read and write str through."
+# TextIO.write(s) sends a string into that stream and returns how many
+# characters it wrote.
+#
+# TextIO: a type hint for text streams such as stdout, open files and StringIO.
+# It isn't the runtime class.
+# write(s): takes a str only and returns the character count. It adds no newline,
+# it's buffered, and it encodes and translates newlines underneath.
+def _scrubbed_rich_traceback(sio: TextIO, exc_info: ExcInfo) -> None:
+    """ConsoleRenderer exception formatter for colour terminals: scrubbed Rich traceback."""
+    sio.write("\n")
+    Console(file=sio, color_system="truecolor").print(scrubbed_traceback(exc_info[1]))
+
+
+def _scrubbed_plain_traceback(sio: TextIO, exc_info: ExcInfo) -> None:
+    """ConsoleRenderer exception formatter for CI, pipes and ``NO_COLOR``: scrubbed text."""
+    sio.write("\n" + scrub("".join(traceback.format_exception(*exc_info))))
+
+
 def _console_renderer(*, colors: bool) -> Processor:
     """Build the renderer for the human-readable console stream.
 
@@ -229,11 +413,9 @@ def _console_renderer(*, colors: bool) -> Processor:
     -----
     Tracebacks never show local variables: they can hold participant data.
     """
-    exception_formatter = (
-        structlog.dev.RichTracebackFormatter(show_locals=False)
-        if colors
-        else structlog.dev.plain_traceback
-    )
+    # Our own formatters, not structlog's: RichTracebackFormatter and plain_traceback
+    # render the exception message raw, after every processor (scrub_pii included) ran.
+    exception_formatter = _scrubbed_rich_traceback if colors else _scrubbed_plain_traceback
     return structlog.dev.ConsoleRenderer(colors=colors, exception_formatter=exception_formatter)
 
 
@@ -268,6 +450,7 @@ def _file_processor() -> list[Processor]:
         structlog.processors.ExceptionRenderer(
             structlog.tracebacks.ExceptionDictTransformer(show_locals=False)
         ),
+        scrub_pii,  # last before render: the exception dict exists by now
         structlog.processors.JSONRenderer(default=str),
     ]
 
@@ -463,6 +646,7 @@ def configure_logging(
                 "foreign_pre_chain": shared,
                 "processors": [
                     structlog.stdlib.ProcessorFormatter.remove_processors_meta,
+                    scrub_pii,  # values; the traceback is scrubbed by its own formatter
                     _console_renderer(colors=colors),
                 ],
             },
