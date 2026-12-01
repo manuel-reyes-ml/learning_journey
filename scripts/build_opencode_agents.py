@@ -79,10 +79,10 @@ RULES_DIR: Final[Path] = ROOT / ".cursor" / "rules"
 RULES: Final[Mapping[str, tuple[str, ...]]] = {
     "docs-fix": ("architecture-docs", "git-workflow"),
     "docs-sync": ("architecture-docs",),
-    "eval-guardian": ("testing-and-eval",),
+    "eval-guardian": ("testing-and-eval", "provenance", "dbt-sql"),
     "learn": ("learning-mode",),
     "pattern-scout": ("ai-sdk-patterns",),
-    "security-auditor": ("observability", "ai-sdk-patterns"),
+    "security-auditor": ("observability", "ai-sdk-patterns", "cli-patterns"),
 }
 
 # One marker string, used both to stamp bodies and to recognise them later, so the
