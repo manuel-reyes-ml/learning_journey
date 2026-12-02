@@ -98,7 +98,8 @@ emphasis, never quality.
 
 **Architecture documentation** *(Correction 14 — required, not optional)*
 - `docs/adr/` ADR set (MADR **or** Nygard — pick one, never both).
-- C4 **Context** on every project; **Container** on the three lead flagships.
+- C4 **Context** on every project; **Container** on the four flagships (DataVault,
+  PolicyPulse, Crucible, PostCheck — CORRECTION 33).
 - `architecture.dsl` (Structurizr DSL) is the single model source, exported to
   Mermaid for the README. Model in Structurizr, render *out* to Mermaid.
 
@@ -128,10 +129,12 @@ emphasis, never quality.
 - **DeepEval ≥ 4.3 scores Hallucination the other way:** `threshold` is a minimum
   consistency score, so the gates are `threshold=0.85` / `0.90`. A suite still on
   `threshold=0.15` is a misconfigured gate.
-- Judge routing is privacy-first: **local Ollama judge** for finance/proprietary
-  eval data. In a public, synthetic-only repo, follow the judge the project's scope
-  records (judge ≠ generator, or report a cross-judge κ). The judge is built
-  explicitly from `settings` — DeepEval has no `DEEPEVAL_MODEL` variable.
+- Judge routing follows the data (CORRECTION 68): real or proprietary eval data is
+  judged only by a provider cleared for real data — the **Claude API** or **Azure
+  OpenAI** — and by the one that did not generate (Claude generates, Azure OpenAI
+  judges), or a cross-judge κ is reported. In a public, synthetic-only repo, follow the
+  judge the project's scope records (judge ≠ generator, or report a cross-judge κ). The
+  judge is built explicitly from `settings` — DeepEval has no `DEEPEVAL_MODEL` variable.
 - **Crucible's live execution path is gated by mandatory human sign-off plus a
   kill-switch regardless of eval scores.** Evals inform; they never authorize a
   live trade.
@@ -167,17 +170,24 @@ test (CORRECTION 41 §7).
 - If a task would put real data in front of an OpenCode Go model, **stop and flag it**
   rather than proceeding.
 
-**The projects' own code** keeps privacy-first routing (`ai-sdk-patterns.mdc`). This
-governs what the code does with data at run time, not which agents may read it: the code
-itself is not proprietary, so both harnesses read it.
+**The projects' own code has its own run-time rule** (CORRECTION 68 · ADR-0012,
+`ai-sdk-patterns.mdc`). It governs what the code does with data, not which agents may
+read it: the code itself is not proprietary, so both harnesses read it.
 
-- Finance/proprietary data routes to **local Ollama**. Public research and heavy
-  non-sensitive builds may use cloud.
-- **Anthropic SDK is the primary cloud provider.** OpenRouter (DeepSeek / MiniMax)
-  for bulk agentic work. Provider is selected via `settings.ai_provider` — never
-  hardcoded, and the safe fallback is local.
-- **Free / training-eligible tiers (e.g. the free Gemini tier) are never used for
-  sensitive project data.**
+- **Real and synthetic data may go to the Claude API or Azure OpenAI** — the two
+  providers cleared for real data. Neither trains on it; check each one's retention
+  terms before the first real-data run (Azure OpenAI's abuse monitoring may store
+  flagged prompts unless Microsoft approves modified abuse monitoring).
+- **Every other provider gets synthetic or public data only** — Gemini, OpenRouter
+  (DeepSeek / MiniMax), the OpenCode Go models, any local model. **Anthropic SDK is the
+  primary provider**; OpenRouter handles bulk agentic work on synthetic data.
+- Provider and data class come from `settings` (`ai_provider`, `data_class`) — never
+  hardcoded. `data_class` defaults to `"real"`, and a provider or judge outside the two
+  is a startup error. **Real data fails closed:** it may fall back from one cleared
+  provider to the other, never further; if neither answers after `stamina`'s retries,
+  the run stops.
+- **Free / training-eligible tiers (e.g. the free Gemini tier) are never used for project
+  data.**
 
 ## Repo map
 
