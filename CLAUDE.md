@@ -10,8 +10,9 @@ Everything below applies **only** to Claude Code and does not duplicate it.
 This repo runs Claude Code on **Anthropic's API**. A local path does exist — Claude Code
 can point `ANTHROPIC_BASE_URL` at Ollama ≥ 0.14, which speaks the Anthropic Messages
 API — but it is **not used**: the local Qwen models failed the planning-fitness test
-(ADR-0008, C41 §7) and were removed in Nov 2026. The `settings.ai_provider` routing that
-governs the *projects' code* has no counterpart in either *harness*.
+(ADR-0008, C41 §7) and were removed in Nov 2026. The projects' code has its own rule at
+run time — real data to the Claude API or Azure OpenAI only (CORRECTION 68 · ADR-0012) —
+enforced by each project's `settings.data_class`, not by either *harness*.
 
 **Claude Code is the only harness approved to read real data** (CORRECTION 67 ·
 ADR-0010, with Daybright's approval). It plans and reviews; OpenCode executes, on code
