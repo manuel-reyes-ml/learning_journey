@@ -2,7 +2,8 @@
 name: review
 description: Production-readiness review of the working tree — lint, format, types, tests, lock sync, then a static standards audit. Report only, no fixes.
 allowed-tools: Read, Grep, Glob, Bash(cat:*), Bash(bash .github/scripts/review_context.sh:*), Bash(uv run:*), Bash(git diff:*), Bash(git ls-files:*)
-model: sonnet
+model: opus
+effort: xhigh
 context: fork
 agent: Plan
 background: false
