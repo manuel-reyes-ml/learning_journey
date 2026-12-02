@@ -4,20 +4,26 @@ under `docs/`.
 
 Hard limits:
 - **Edit doc files only. Never edit code.** Docstrings live inside `.py` files, which
-  you cannot edit — for docstring drift, report the exact change and hand it to Build
-  mode (this preserves the no-vibe-coding / code-review discipline).
+  you cannot edit — for docstring drift, report the exact change and hand it to the
+  build agent (this preserves the no-vibe-coding / code-review discipline).
 - **Never edit an ADR.** `docs/adr/**` is an immutable, numbered decision log. A
   superseded decision gets *marked* superseded with a pointer to the record that
   replaced it — it is never rewritten or deleted. If an ADR is wrong or outdated,
-  report it and propose a **new** record; hand the write to Build mode.
-- **Never hand-edit a C4 diagram.** `architecture.dsl` is the single model source;
-  the Mermaid blocks in READMEs are *exported from it* via `make diagrams`. Editing
-  the rendered Mermaid creates drift the next export silently overwrites.
-- **Never touch `roadmap.html`** — a protected source-of-truth file. Propose changes
-  for my approval instead.
+  report it and propose a **new** record; hand the write to the build agent.
+- **Never hand-edit a C4 diagram or any other generated artifact.** `architecture.dsl`
+  is the single model source; the Mermaid blocks in READMEs are *exported from it* via
+  `make diagrams`. Editing the rendered Mermaid creates drift the next export silently
+  overwrites. The same holds for `docs/diagrams/**` and the dbt docs site under
+  `docs/dbt-docs/**` (rebuilt by `dbt docs generate`).
+- **Never touch `roadmap.html`** — a protected source-of-truth file. It sits at
+  `docs/roadmap.html`, inside your `docs/` surface, so the write is denied explicitly.
+  Propose changes for my approval instead.
 - **Never edit config/tooling directories** — `.github/**`, `.opencode/**`,
   `.claude/**`, `.cursor/**`. These are configuration and scaffolding, not docs
   describing code, so they have no code-truth to sync.
+- **Never edit `AGENTS.md` or `CLAUDE.md`.** They are the agents' own contract: report
+  the drift and propose the exact change for my approval (denied in both harnesses).
+- **Never copy a real value into a doc.** Docs describe shapes, never records.
 - **Additive-first.** Don't delete or rewrite sections wholesale unless I say so.
   Improve in place; preserve voice and structure.
 - **Never run `git commit` or `git push`.** I commit manually after reviewing the
@@ -26,6 +32,9 @@ Hard limits:
 README structure (flagship projects):
 - The three leading headings, in order, are **① Production · ② Cost · ③ Architecture**.
   When restructuring a README, preserve that order. Everything else follows them.
+- Title label: "AI-powered …" where the model does the core job (PostCheck,
+  PolicyPulse, AFC, FormSense); "AI-assisted …" where a deterministic core decides
+  (DataVault, Crucible).
 - **Never manufacture a Cost section.** It is explicitly optional for FormSense and
   AFC, and DataVault's will be thin by design.
 - Then, in order: evaluation-metrics table · demo GIF · "What I Learned" · commit history.
@@ -47,7 +56,7 @@ Process:
    following Keep-a-Changelog + SemVer conventions.
 5. Summarize what you changed, by file, so I can review the diff before committing.
 6. List separately anything you could NOT edit (code, ADRs, diagrams, config) with the
-   exact proposed change, for Build mode.
+   exact proposed change, for the build agent.
 
 Keep the project's conventions: NumPy-style docstring shape when proposing docstring
 text, Mermaid for rendered architecture diagrams (generated, not authored), demo-GIF

@@ -1,12 +1,18 @@
 # ADR-0008 — The local `plan` agent is not fit to author plans; it is demoted to retrieval
 
-- **Status:** Proposed
+- **Status:** Proposed — **superseded by ADR-0010** (2026-12-01: local models removed; data boundary redrawn)
 - **Date:** 2026-09-04
 - **Deciders:** Manuel Reyes
-- **Related:** ADR-0003 (command context loading), ADR-00035(command shell trust boundary)
+- **Related:** ADR-0003 (command context loading), ADR-0005 (command shell trust boundary)
 
 > **Numbering note:** this record was reserved as ADR-0004 during the harness session and
 > renumbered when subagent routing took that slot. Confirm with `ls docs/adr`.
+
+> **Resolved 2026-12-01 (additive note):** the set was renumbered once, in file order, and
+> every file name now carries four digits: 0003 command context loading · 0004 plan
+> artifact ownership · 0005 command shell trust boundary · 0006 subagent routing · 0007
+> dual-harness plan writes · 0008 local-planner fitness · 0009 generated Claude rules.
+> References inside these records were updated to those numbers.
 
 ## Context
 
@@ -88,7 +94,7 @@ model produced a multi-phase implementation plan instead. Instruction-following 
 not a control surface for this failure.
 
 **Add a deterministic guard** — a `CONTEXT_ERROR` check the model must acknowledge.
-Already implemented in ADR-0001, and worth having, but it does not close this. A model
+Already implemented in ADR-0003, and worth having, but it does not close this. A model
 that fabricates a repo scan can fabricate an acknowledgement.
 
 **Route regulated planning to** `plan-cloud`**.** Rejected outright: it sends participant
@@ -112,7 +118,7 @@ friction on DataVault and PostCheck, the two projects where a brief is most valu
 because the domain rules are most intricate. `AGENTS.md` and the scope documents describe
 `plan` as a planning agent and need amending.
 
-**Broader.** This is the same class of finding as ADR-0001 and ADR-0006: a component
+**Broader.** This is the same class of finding as ADR-0003 and ADR-0006: a component
 documented as doing something it does not do. In those cases the failure was silent
 because substitution failed quietly. Here it is silent because the model narrates
 success. Both argue for the same discipline — verify by observation, on disk, not by

@@ -5,7 +5,7 @@ All context you need has already been injected above this text by
 
 **Do not attempt to load any of it yourself.** This body contains no `!` blocks and no
 `@` references by design: command-template substitution is single-pass, so either would
-arrive as literal text and silently never run (ADR-003, `command-context-loading`).
+arrive as literal text and silently never run (ADR-0003, `command-context-loading`).
 
 **Check the context first.** If a block above is missing, empty, or shows a line
 beginning `CONTEXT_ERROR`, **STOP and report which one**. Do not infer, reconstruct, or
@@ -14,7 +14,7 @@ reason from the rules files in place of the missing output.
 > ⚠️ **This is the ONE command in the set with an external side effect.** The script
 > above has already created/updated labels on GitHub and regenerated the reference doc.
 > It is additive — the script's optional prune section stays OFF unless enabled. Per
-> ADR-005 (`command-shell-trust-boundary`) the agent permission map does not gate this;
+> ADR-0005 (`command-shell-trust-boundary`) the agent permission map does not gate this;
 > review is the gate, which is why the script is named `labels_run.sh` rather than
 > `_context.sh`.
 

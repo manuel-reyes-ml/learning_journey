@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# draft_issue_context.sh — context loader for /draft-issue. Read-only. See ADR-0001.
+# draft_issue_context.sh — context loader for /draft-issue. Read-only. See ADR-0003.
 set -uo pipefail
 emit() { # emit <label> <path> <blocking:yes|no>
   echo "===== $1 ====="

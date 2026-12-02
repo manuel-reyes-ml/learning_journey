@@ -3,12 +3,18 @@
 - **Status:** Proposed
 - **Date:** 2026-09-04
 - **Deciders:** Manuel Reyes
-- **Related:** ADR-0001 (command context loading), ADR-0002 (plan artifact ownership), ADR-0003 (command shell trust boundary)
+- **Related:** ADR-0003 (command context loading), ADR-0004 (plan artifact ownership), ADR-0005 (command shell trust boundary)
 
 > **Numbering note:** ADR-0004 was previously reserved for local-planner fitness (the
 > Qwen3.5 9B confabulation finding). That ADR is still owed and unwritten. Either
 > renumber it to 0005 or renumber this one — resolve before committing, and check
 > `ls docs/adr` for anything already occupying the slot.
+
+> **Resolved 2026-12-01 (additive note):** the set was renumbered once, in file order, and
+> every file name now carries four digits: 0003 command context loading · 0004 plan
+> artifact ownership · 0005 command shell trust boundary · 0006 subagent routing · 0007
+> dual-harness plan writes · 0008 local-planner fitness · 0009 generated Claude rules.
+> References inside these records were updated to those numbers.
 
 
 
@@ -16,7 +22,7 @@
 
 The nine Claude Code skill stubs carry an `agent:` field alongside `context: fork`. The
 stubs were not consistent: several existing skills specified `Explore`, and the nine
-wrappers written under ADR-0001 specified `Plan`, inherited from the incumbent
+wrappers written under ADR-0003 specified `Plan`, inherited from the incumbent
 `task-brief` stub. No decision had been recorded either way, so the field was being set
 by copy rather than by intent.
 
@@ -50,7 +56,7 @@ That distinction is decisive for this command set. Every one of the nine command
 An agent that skips `CLAUDE.md` cannot apply standards written in `CLAUDE.md`. Routing
 these to `Explore` would strip exactly the context they exist to enforce — and would do
 it silently, producing confident output built on general knowledge instead of the house
-standard. That is the same failure shape as ADR-0001: the command appears to work.
+standard. That is the same failure shape as ADR-0003: the command appears to work.
 
 ## Decision
 
@@ -59,7 +65,7 @@ standard. That is the same failure shape as ADR-0001: the command appears to wor
 - **Judges output against project standards →** `agent: Plan`**.** Rules must be in context.
 - **Only locates or retrieves, applying no standard →** `agent: Explore`**.** The
 `CLAUDE.md` skip is a feature there, not a loss.
-- **Needs to write → neither.** Both are read-only; see ADR-0002, where the write was
+- **Needs to write → neither.** Both are read-only; see ADR-0004, where the write was
 assigned to OpenCode for this reason.
 
 Under this rule **all nine current commands route to** `Plan`**.** No command in the set is

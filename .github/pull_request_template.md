@@ -67,7 +67,7 @@
 ---
 ## 🧪 Validation (executed locally)
 ```bash
-uv sync --frozen                       # fails if uv.lock is stale
+uv sync --locked                       # fails if uv.lock is stale (--frozen would not)
 uv run python -c "import <package>"    # import smoke test
 uv run ruff check src/ tests/
 uv run ruff format --check src/ tests/

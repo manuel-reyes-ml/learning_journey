@@ -5,7 +5,7 @@ All context you need has already been injected above this text by
 
 **Do not attempt to load any of it yourself.** This body contains no `!` blocks and no
 `@` references by design: command-template substitution is single-pass, so either would
-arrive as literal text and silently never run (ADR-003, `command-context-loading`).
+arrive as literal text and silently never run (ADR-0003, `command-context-loading`).
 
 **Check the context first.** If a block above is missing, empty, or shows a line
 beginning `CONTEXT_ERROR`, **STOP and report which one**. Do not infer, reconstruct, or
@@ -14,10 +14,10 @@ reason from the rules files in place of the missing output.
 The `README TEMPLATE` block defines the structure and the `FLAGSHIP CHECKLIST` block
 defines the bar. Both are blocking — if either reports `CONTEXT_ERROR`, STOP.
 
-> ⚠️ **This command reads source code.** Run it only in a public, synthetic-only repo.
-> **Never run it against the proprietary 1099 / DataVault production repo from a cloud-backed
-> agent.** If no local-model agent is configured in this harness, do not run it there at all.
-> The real control is not opening that repo in a cloud harness (CORRECTION 42 §7).
+> ⚠️ **This command reads source code, never data.** Do not open `data/raw/`,
+> `data/processed/` or `data/outputs/`. In a repo that holds real data, only Claude Code
+> is approved to read it (CORRECTION 67) — and a README never carries a real value,
+> whoever wrote it (deposition test).
 
 Fill the template following its structure:
 - **Title label:** "AI-powered …" only where the model does the core job (PostCheck,

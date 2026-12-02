@@ -66,7 +66,7 @@ claude-rules-list:		## Show which .mdc maps to which rule, and whether it is pat
 claude-gen: claude-agents claude-rules  ## Regenerate both harness artifacts in one step.
 
 # --- OpenCode harness ----------------------------------------------------------
-# OpenCode 2.x does not expand {file:...} in agent files (ADR-001 §14), so the
+# OpenCode 2.x does not expand {file:...} in agent files (ADR-0001 §14), so the
 # agents are generated from templates the same way the Claude agents are.
 
 opencode-agents:		## Regenerate the BODY of .opencode/agents/*.md (frontmatter is hand-edited)

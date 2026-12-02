@@ -9,7 +9,7 @@ disable-model-invocation: true
 
 <!-- STUB. Instructions live once at .github/docs/prompts/commands/labels.md and are
      shared with OpenCode. Edit the prompt body, not this file.
-     NO CLAUDE_PROJECT_DIR ANYWHERE (no dollar-brace form) — DELIBERATE (ADR-0006). Claude Code statically
+     NO CLAUDE_PROJECT_DIR ANYWHERE (no dollar-brace form) — DELIBERATE (ADR-0011). Claude Code statically
      analyses every bang-backtick command and REFUSES any containing shell expansion
      ("Contains simple_expansion"), command substitution or brace expansion
      (anthropics/claude-code#43713, #11645). that variable in dollar-brace form is an expansion, so

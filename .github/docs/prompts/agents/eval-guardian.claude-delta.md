@@ -1,5 +1,6 @@
-> ⚠️ **Harness note.** You cannot run a local model here, so you cannot *prove* the
-> judge ran locally — you can only read what the suite configures and report it.
-> Treat a missing or cloud judge on AFC / Crucible as 🔴 rather than assuming.
-> Open and read the following rule files located at .claude/rules/ directory:
-> testing-and-eval.md, provenance.md, and dbt-sql.md.
+> ⚠️ **Claude Code note.** You can read what a suite configures, but you can't observe
+> where a judge request actually went, so report the configuration and never assume
+> it. **Before you start, Read these in full:** `.claude/rules/testing-and-eval.md`,
+> `.claude/rules/provenance.md` and `.claude/rules/dbt-sql.md` — OpenCode inlines the
+> same three. You run in plan mode, so `make eval` and test commands may ask for
+> approval first; that pause is intended.

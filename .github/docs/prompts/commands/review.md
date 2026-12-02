@@ -5,7 +5,7 @@ All context you need has already been injected above this text by
 
 **Do not attempt to load any of it yourself.** This body contains no `!` blocks and no
 `@` references by design: command-template substitution is single-pass, so either would
-arrive as literal text and silently never run (ADR-003, `command-context-loading`).
+arrive as literal text and silently never run (ADR-0003, `command-context-loading`).
 
 Path-scoped rules don't load in this context — Read the .cursor/rules/*.mdc whose globs
 match the changed files first.

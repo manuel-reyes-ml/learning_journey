@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# eval_context.sh — context loader for /eval. Read-only. See ADR-0001.
+# eval_context.sh — context loader for /eval. Read-only. See ADR-0003.
 #
 # A fabricated PASS on an eval gate propagates into README claims and the
 # flagship checklist. Every block below is mandatory: the body STOPS if any

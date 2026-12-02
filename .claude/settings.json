@@ -7,21 +7,15 @@
       "Read(./.env.*)",
       "Read(**/.env)",
       "Read(**/.env.*)",
-      "Read(./data/raw/**)",
-      "Read(./data/processed/**)",
-      "Read(./data/outputs/**)",
-      "Edit(./data/raw/**)",
-      "Edit(./data/processed/**)",
-      "Edit(./data/outputs/**)",
-      "Write(./data/raw/**)",
-      "Write(./data/processed/**)",
-      "Write(./data/outputs/**)",
+      "Edit(**/data/raw/**)",
+      "Edit(**/data/processed/**)",
+      "Edit(**/data/outputs/**)",
       "Edit(**/roadmap.html)",
-      "Write(**/roadmap.html)",
       "Edit(./docs/adr/**)",
-      "Write(./docs/adr/**)",
       "Edit(./docs/diagrams/**)",
+      "Edit(./docs/dbt-docs/**)",
       "Edit(**/architecture.dsl)",
+      "Edit(**/uv.lock)",
       "Bash(git commit:*)",
       "Bash(git push:*)",
       "Bash(git reset --hard:*)",
@@ -41,8 +35,8 @@
     ],
     "allow": [
       "Read(**)",
-      "Glob(**)",
-      "Grep(**)",
+      "Glob",
+      "Grep",
       "Bash(git status:*)",
       "Bash(git diff:*)",
       "Bash(git log:*)",
@@ -54,13 +48,13 @@
       "Bash(uv run mypy:*)",
       "Bash(uv run pytest:*)",
       "Bash(uv run deepeval:*)",
-      "Bash(uv sync --frozen)",
+      "Bash(uv sync --locked)",
       "Bash(uv lock --check)",
       "Bash(make test)",
       "Bash(make lint)",
       "Bash(make eval)",
       "Bash(make diagrams)",
-      "Write(.github/plans/**)"
+      "Edit(./.github/plans/**)"
     ],
     "disableBypassPermissionsMode": "disable",
     "disableAutoMode": "disable"
@@ -79,5 +73,13 @@
       }
     ]
   },
-  "includeCoAuthoredBy": false
+  "attribution": {
+    "commit": "",
+    "pr": ""
+  },
+  "env": {
+    "DISABLE_FEEDBACK_COMMAND": "1",
+    "CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY": "1",
+    "DISABLE_ERROR_REPORTING": "1"
+  }
 }

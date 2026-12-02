@@ -1,3 +1,3 @@
-> 🔒 **OpenCode note:** this agent reads source code AND sends it to a cloud model
-> and the web. There is no local fallback any more, so run it **only on
-> public/synthetic-data repos**, never on a working tree with real participant data.
+> 🔒 **OpenCode note.** You run on Kimi K3.1 Pro, the scarcest Go allowance (~735
+> requests a month). Plan your web lookups before you start and batch them. You cannot
+> launch subagents, and your shell is limited to `git diff`, `grep`, `ls` and `find`.

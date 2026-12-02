@@ -7,7 +7,7 @@
 **Date:** August 30, 2026
 **Replaces:** `cursor_workflow.md` v1.0 (April 06, 2026)
 **Applies to:** All flagship and supporting portfolio projects — PolicyPulse, DataVault / 1099 Data Platform, Crucible, PostCheck, FormSense, AFC
-**Aligned with:** Roadmap v10.0 — CORRECTIONS 39, 40, 41; ADR-001 §5a; `python-core.md`, `git-workflow.md`, `architecture-docs.md`
+**Aligned with:** Roadmap v10.0 — CORRECTIONS 39, 40, 41; ADR-0001 §5a; `python-core.md`, `git-workflow.md`, `architecture-docs.md`
 
 > ⚠️ **GOVERNANCE STATUS — READ FIRST.**
 > This document describes a topology that **supersedes CORRECTION 39 §1 and §9**. The

@@ -1,8 +1,8 @@
-# ADR-002 — Claude Code Model Ladder
+# ADR-0002 — Claude Code Model Ladder
 
 **Status:** Accepted · **Date:** 2026-08-31 · **Supersedes:** nothing — first record of this routing
 **Roadmap:** v10.0, CORRECTION 42 · **Deciders:** Manuel Reyes
-**Companion:** ADR-001 §5 records the *OpenCode* ladder. This is the *Claude Code* ladder. **Two harnesses, two ladders, one governing invariant.**
+**Companion:** ADR-0001 §5 records the *OpenCode* ladder. This is the *Claude Code* ladder. **Two harnesses, two ladders, one governing invariant.**
 **Review gate:** first `/usage` reading after two weeks of dual-harness operation (see §8)
 
 ---
@@ -11,7 +11,7 @@
 
 CORRECTION 42 reverses the CORRECTION 39 §9 decline and adopts Claude Code as a scoped
 read-only reviewer alongside OpenCode. That adoption shipped **five generated subagents,
-nine skills and an output style with no recorded model routing** — the same gap ADR-001
+nine skills and an output style with no recorded model routing** — the same gap ADR-0001
 §1 was written to close for OpenCode, reproduced one harness over.
 
 The routing in use today is *a preference with no record behind it*. This ADR converts it
@@ -39,7 +39,7 @@ ends of the range requiring a reason.**
 | `eval-guardian` | **Sonnet** | A blocking gate. Judgement, and a wrong pass is silent |
 | `security-auditor` | **Sonnet** | Judgement — ⚠️ but see §6, this one has a hazard |
 | `pattern-scout` | **Opus** | Cross-cutting pattern recognition across unfamiliar code |
-| 9 skills (`/review`, `/test`, …) | **inherit** | One-shot; §6 of ADR-001 applies — commands inherit |
+| 9 skills (`/review`, `/test`, …) | **inherit** | One-shot; §6 of ADR-0001 applies — commands inherit |
 | Session default | **Sonnet** | Escalate on evidence, not on anticipation |
 
 **Aliases, not pinned versions.** `haiku` · `sonnet` · `opus` — full names go stale, and
@@ -62,7 +62,7 @@ stages. `docs-sync` and `docs-fix` are exactly that shape. `eval-guardian` is no
 > A bad docs diff is caught by reading it. A bad *pass* from `eval-guardian` is caught by
 > nothing — it is the thing that was supposed to do the catching.
 
-This is the §7 gate logic of ADR-001 applied to model choice instead of write permission:
+This is the §7 gate logic of ADR-0001 applied to model choice instead of write permission:
 spend where errors propagate silently.
 
 ---
@@ -81,7 +81,7 @@ session.
 head-to-head. Sonnet 5 scores 63.2% on SWE-bench Pro against Opus 4.8's 69.2%, and Opus 5
 more than doubled Opus 4.8 on Frontier-Bench — so the Sonnet-to-Opus-5 gap is **probably
 wider than six points, not narrower.** That is an inference, not a measurement, and the
-ADR-001 §9 rule applies: **treat any leaderboard delta under ~5 points as noise.**
+ADR-0001 §9 rule applies: **treat any leaderboard delta under ~5 points as noise.**
 
 ---
 

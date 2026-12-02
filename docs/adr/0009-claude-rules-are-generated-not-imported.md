@@ -1,4 +1,4 @@
-# ADR-0008 — `.claude/rules/` files are generated from `.cursor/rules/`, not imported
+# ADR-0009 — `.claude/rules/` files are generated from `.cursor/rules/`, not imported
 
 - **Status:** Proposed
 - **Date:** 2026-09-22
@@ -8,6 +8,12 @@
 > **Numbering note:** ADR-0007 is still contested between subagent routing and the
 > local-planner fitness record, and 0007 was issued against that unresolved chain.
 > Confirm with `ls docs/adr` before committing this as 0008.
+
+> **Resolved 2026-12-01 (additive note):** the set was renumbered once, in file order, and
+> every file name now carries four digits: 0003 command context loading · 0004 plan
+> artifact ownership · 0005 command shell trust boundary · 0006 subagent routing · 0007
+> dual-harness plan writes · 0008 local-planner fitness · 0009 generated Claude rules.
+> References inside these records were updated to those numbers.
 
 ## Context
 

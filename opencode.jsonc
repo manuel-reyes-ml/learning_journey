@@ -3,7 +3,7 @@
   // OpenCode project config  ·  Manuel Reyes  ·  Stage 1 — Internal AI Builder
   // Roadmap v10.0 (3-stage arc: Internal AI Builder → AI-Focused DE/AE → Applied
   // AI Engineer / FDE track).
-  // Place at the repository root as `opencode.jsonc` (ADR-001 §5a).
+  // Place at the repository root as `opencode.jsonc` (ADR-0001 §5a).
   //
   // FORMAT: OpenCode 2.x native schema — migrated Nov 2026 from the 1.x format.
   //   Requires the 2.x runtime (check `opencode --version`). The 1.x binary does
@@ -25,13 +25,22 @@
   // a Go window blocks. Keep "Extra Usage" (formerly "Use balance") OFF on the
   // Console Go page so Go BLOCKS at its limits instead of billing your credit.
   //
-  // LOCAL MODELS REMOVED (Nov 2026): Ollama / LM Studio Qwen3.5 9B fell short for
-  // planning and analysis (the C41 §7 falsifier fired). Consequence: NO agent in
-  // this harness keeps data on the machine any more — every plan, build and
-  // session title goes to a cloud provider. The privacy boundary is now ONLY
-  // the repository itself (C41 §3–4): synthetic data only, enforced by gitleaks +
-  // detect-private-key in pre-commit. Never open OpenCode in a working tree that
-  // holds real participant data, and never paste real records into a session.
+  // DATA BOUNDARY (CORRECTION 67 · ADR-0010, Dec 2026):
+  //   - LOCAL MODELS REMOVED (Nov 2026): Ollama / LM Studio Qwen3.5 9B fell short
+  //     for planning and analysis (the C41 §7 falsifier fired). Every plan, build
+  //     and session title here goes to a cloud provider.
+  //   - OpenCode Go models are approved for repository CODE and SYNTHETIC data
+  //     only — NEVER real participant data. Real data is read only by Claude models
+  //     in Claude Code, with Daybright's approval. Claude Code plans and reviews;
+  //     OpenCode executes the approved task brief.
+  //   - Controls in this file: global `read` denies on .env* and
+  //     data/raw|processed|outputs, and the build agents' shell + edit hard stops
+  //     on the same paths. They cannot see inside a recursive grep/find from the
+  //     repo root, or a test or pipeline run that prints real rows. So in a tree
+  //     that holds real data: keep that data OUTSIDE the repo (external_directory
+  //     asks below), and run anything that reads it yourself, not through OpenCode.
+  //   - Never paste real records into a session; task briefs carry no real values.
+  //     gitleaks + detect-private-key in pre-commit guard what reaches Git.
   // ---------------------------------------------------------------------------
   "$schema": "https://opencode.ai/config.json",
 
@@ -49,9 +58,23 @@
 
   // === Global permissions — apply to EVERY agent, before its own rules =======
   // V2 changed one default quietly: reads and edits OUTSIDE the project now run
-  // without a prompt (V1 asked). This one rule restores the V1 behaviour.
+  // without a prompt (V1 asked). The first rule restores the V1 behaviour.
+  // The read denies mirror .claude/settings.json and .claude/hooks/guard.py, so both
+  // harnesses refuse the same files. V2's base policy only ASKS for *.env reads and
+  // has no rule for data/; no agent below sets a `read` rule, so these hold for all.
+  // `*` crosses `/`, so `*.env` also matches an absolute path. Written twice for the
+  // data dirs (relative and */absolute), like the plan-cloud exception below.
   "permissions": [
-    { "action": "external_directory", "resource": "*", "effect": "ask" }
+    { "action": "external_directory", "resource": "*", "effect": "ask" },
+    { "action": "read", "resource": "*.env",              "effect": "deny" },
+    { "action": "read", "resource": "*.env.*",            "effect": "deny" },
+    { "action": "read", "resource": "*.env.example",      "effect": "allow" },
+    { "action": "read", "resource": "data/raw/*",         "effect": "deny" },
+    { "action": "read", "resource": "*/data/raw/*",       "effect": "deny" },
+    { "action": "read", "resource": "data/processed/*",   "effect": "deny" },
+    { "action": "read", "resource": "*/data/processed/*", "effect": "deny" },
+    { "action": "read", "resource": "data/outputs/*",     "effect": "deny" },
+    { "action": "read", "resource": "*/data/outputs/*",   "effect": "deny" }
   ],
 
   // === Providers =============================================================
@@ -83,11 +106,14 @@
     // re-check the Console before relying on these numbers.
     "opencode-go": {
       "models": {
-        "glm-5.2":         { "name": "GLM-5.2 (build · plan · DEFAULT) [FULL $60]" },
-        "minimax-m3":      { "name": "MiniMax M3 (session titles · bulk) [FULL $60]" },
+        // ⚠ Checked 2026-12-01: glm-5.2 is still in /inference/go/v1/models but no
+        // longer in the Go docs privacy table (retention undocumented). D1 (Dec 1)
+        // moved the build agents off it; plan-cloud, the helpers and learn remain.
+        "glm-5.2":         { "name": "GLM-5.2 (plan · helpers · learn) [FULL $60]" },
+        "minimax-m3":      { "name": "MiniMax M3 (titles · docs · security-auditor) [FULL $60]" },
         "deepseek-v4-pro": { "name": "DeepSeek V4 Pro (build · alt) [RED $15]" },
-        "kimi-k3.1-pro":   { "name": "Kimi K3.1 Pro (hard plan / review ONLY) [RED $15]" },
-        "glm-5.3":         { "name": "GLM-5.3 (build-hard · TRIAL) [RED $15]" }
+        "kimi-k3.1-pro":   { "name": "Kimi K3.1 Pro (build-hard · hard plan · review) [RED $15]" },
+        "glm-5.3":         { "name": "GLM-5.3 (build · build-gated · DEFAULT BUILD) [RED $15]" }
       }
     },
 
@@ -97,11 +123,11 @@
     // the same slug can serve differently. Expect minor output drift, not a bug.
     "openrouter": {
       "models": {
-        "z-ai/glm-5.2":               { "name": "GLM-5.2 (overflow · build default)" },
+        "z-ai/glm-5.2":               { "name": "GLM-5.2 (overflow · plan · helpers)" },
         "minimax/minimax-m3":         { "name": "MiniMax M3 (overflow · bulk)" },
         "deepseek/deepseek-v4-pro":   { "name": "DeepSeek V4 Pro (overflow · build alt)" },
-        "moonshotai/kimi-k3.1-pro":   { "name": "Kimi K3.1 Pro (overflow · hard plan/review)" },
-        "z-ai/glm-5.3":               { "name": "GLM-5.3 (overflow · build-hard trial)" },
+        "moonshotai/kimi-k3.1-pro":   { "name": "Kimi K3.1 Pro (overflow · build-hard · hard plan/review)" },
+        "z-ai/glm-5.3":               { "name": "GLM-5.3 (overflow · build default)" },
         "deepseek/deepseek-v4-flash": { "name": "DeepSeek V4 Flash (CHEAP overflow $0.14/$0.28)" },
         "qwen/qwen3.7-max":           { "name": "Qwen3.7 Max (overflow · legacy alt)" }
       }
@@ -119,9 +145,10 @@
     // === HELPER SUBAGENTS — built-in, model pinned ===========================
     // A subagent with no model of its own INHERITS its parent's model. Pinning
     // these two does two jobs: (1) a scarce $15 model never leaks into helper
-    // work, and (2) `build` and `build-hard` delegate to the SAME helpers, so the
-    // trial below compares the main model only. No change for existing agents —
-    // every agent that may launch them already runs GLM-5.2.
+    // work — `build` (GLM-5.3) and `build-hard` (Kimi K3.1 Pro) both run $15
+    // models since D1 (Dec 1), so this pin now matters more, not less; and
+    // (2) both delegate to the SAME helpers, so the trial below compares the main
+    // model only.
     "general": { "model": "opencode-go/glm-5.2#high" },
     "explore": { "model": "opencode-go/glm-5.2#high" },
 
@@ -129,7 +156,7 @@
     // The built-in `plan` was the local-only privacy boundary. With local
     // models removed it has no job left, and V2's built-in default would let
     // it run shell freely (the base policy allows everything). One planner, one
-    // home (ADR-001 §5a): `plan-cloud` below. All 8 commands route there.
+    // home (ADR-0001 §5a): `plan-cloud` below. All 8 commands route there.
     "plan": { "disabled": true },
 
     // === PLAN-CLOUD — default planner (Tab-selectable) ======================
@@ -149,8 +176,8 @@
       "description": "Default planner. Read-only against all source; may write only the Gate 1 task brief under .github/plans/. Synthetic/public repos only.",
       "model": "opencode-go/glm-5.2#high",
       "permissions": [
-        // ADR-0002: read-only against ALL source; the Gate 1 task brief is the
-        // single exception. Broad deny first, exception after (last match wins).
+        // ADR-0004 (+ ADR-0007): read-only against ALL source; the Gate 1 task brief
+        // is the single exception. Broad deny first, exception after (last match wins).
         { "action": "edit", "resource": "*", "effect": "deny" },
         // The same exception written twice: relative path and absolute path.
         // V2 `*` crosses `/`, so both are recursive (`**` is no longer needed).
@@ -173,9 +200,9 @@
         { "action": "subagent", "resource": "security-auditor", "effect": "allow" },
         { "action": "subagent", "resource": "pattern-scout",    "effect": "allow" }
       ]
-      // ADR-0003: this gates the agent's shell TOOL, not command-template `!`,
-      // which the .github/scripts context loaders rely on. Verified on 1.17.9
-      // only — RE-VERIFY on 2.x (run /test once from `plan-cloud`).
+      // ADR-0005: this gates the agent's shell TOOL, not command-template `!`,
+      // which the .github/scripts context loaders rely on (ADR-0003). Verified on
+      // 1.17.9 only — RE-VERIFY on 2.x (run /test once from `plan-cloud`).
     },
 
     // === PLAN — HARD ARCHITECTURE (Tab-selectable) ==========================
@@ -204,83 +231,27 @@
         { "action": "subagent", "resource": "pattern-scout",    "effect": "allow" }
       ]
       // Read-only for AGENT-INITIATED actions only. Command-template `!` is NOT
-      // gated here (ADR-0003, verified on 1.17.9 — re-verify on 2.x).
+      // gated here (ADR-0005, verified on 1.17.9 — re-verify on 2.x).
     },
 
     // === BUILD — built-in, overridden =======================================
-    // BUILD LADDER (F2 / /models to switch mid-session):
-    //   1. opencode-go/glm-5.2         DEFAULT — FULL tier, MIT, fastest (~168 tok/s),
-    //                                  81% Terminal-Bench, beats GPT-5.5 on SWE-bench Pro
-    //                                  ⚠ AA lists GLM-5.2 as deprecated by Z.ai (Nov 2026)
-    //                                  and has no v5 score for it — plan a successor.
-    //   2. opencode-go/deepseek-v4-pro ALT — V4 Pro 0813, MIT. AA v5 cost per task
+    // BUILD LADDER (F2 / /models to switch mid-session) — D1, Dec 1 2026:
+    //   1. opencode-go/glm-5.3         DEFAULT — `build` and `build-gated`. 0-day
+    //                                  retention on the Go privacy table; strong in
+    //                                  long agentic sessions (Bito 20-turn 74.0%).
+    //   2. opencode-go/kimi-k3.1-pro   HARD BUILD — the `build-hard` agent below.
+    //   3. opencode-go/glm-5.2         FALLBACK — FULL tier, ~4x the requests of 5.3,
+    //                                  but deprecated by Z.ai and no longer in the Go
+    //                                  privacy table. F2 to it when a window blocks.
+    //   4. opencode-go/deepseek-v4-pro ALT — V4 Pro 0813, MIT. AA v5 cost per task
     //                                  $0.85 (high) / $1.77 (max); cache hits $0.044/M
-    //   3. opencode-go/glm-5.3         HARD BUILD — TRIAL via the `build-hard` agent
-    //                                  below (Nov 18 →). Not a default: $15 tier.
     //   overflow: same slugs under openrouter/*, or deepseek-v4-flash for cheap bulk.
     //
-    // NOT a build model: opencode-go/kimi-k3.1-pro. It stays on hard PLANNING and
-    // /review — short, low-volume calls, where it is strongest. In long build
-    // sessions it is slower and costs more (see `build-hard` below).
+    // ⚠ ALLOWANCE: GLM-5.3 and Kimi K3.1 Pro both sit on the $15 tier and draw on
+    // the ONE shared Go pool (~1,080 and ~735 req/mo if used alone, Nov 18 figures)
+    // — build was ~4,300 on GLM-5.2. Check Go usage % on the Console after the
+    // first week; if a 5-hour window blocks, F2 to glm-5.2 or the OpenRouter slug.
     "build": {
-      "model": "opencode-go/glm-5.2#high",
-      "permissions": [
-        // Looser: apply edits without a per-diff prompt. Your gate is the
-        // git-diff review + manual commit.
-        { "action": "edit",  "resource": "*", "effect": "allow" },
-
-        // Shell: ask by default, then allow-list read-only git + quality gates.
-        // A pattern ending in ` *` also matches the bare command (`git status`).
-        { "action": "shell", "resource": "*",               "effect": "ask" },
-        { "action": "shell", "resource": "git status *",    "effect": "allow" },
-        { "action": "shell", "resource": "git diff *",      "effect": "allow" },
-        { "action": "shell", "resource": "git log *",       "effect": "allow" },
-        { "action": "shell", "resource": "git add *",       "effect": "allow" },
-        { "action": "shell", "resource": "make test",       "effect": "allow" },
-        { "action": "shell", "resource": "make lint",       "effect": "allow" },
-        { "action": "shell", "resource": "make eval",       "effect": "allow" },
-        { "action": "shell", "resource": "make diagrams",   "effect": "allow" },
-        { "action": "shell", "resource": "uv run pytest *", "effect": "allow" },
-        { "action": "shell", "resource": "uv run ruff *",   "effect": "allow" },
-        { "action": "shell", "resource": "uv run mypy *",   "effect": "allow" },
-        { "action": "shell", "resource": "pytest *",        "effect": "allow" },
-        { "action": "shell", "resource": "ruff *",          "effect": "allow" },
-        { "action": "shell", "resource": "mypy *",          "effect": "allow" },
-
-        // Hard stops LAST so nothing above can re-allow them. You ALWAYS commit
-        // manually. V2 splits compound commands (`a && b`) and any deny wins.
-        { "action": "shell", "resource": "git commit *",    "effect": "deny" },
-        { "action": "shell", "resource": "git push *",      "effect": "deny" }
-      ]
-    },
-
-    // === BUILD-HARD — TRIAL (Tab-selectable) ================================
-    // Same permissions as `build` (copied verbatim) so the ONLY variable in the
-    // trial is the model. Use it for the hard tasks you would otherwise give to
-    // `build`: multi-file changes, cross-module refactors, tricky test failures.
-    //
-    // WHY GLM-5.3 AND NOT KIMI K3.1 PRO (decided Nov 18):
-    //   - Benchmarks favour Kimi (AA v5 46 vs 32; Terminal-Bench 4.0 67.2% vs 41.9%)
-    //     and Kimi wins SHORT hard sessions (Bito: 60.3% vs 51.2%).
-    //   - Long agentic sessions — which is what build work is — favour GLM-5.3
-    //     (Bito 20-turn: 74.0% vs 54.8%), at a quarter to a third of Kimi's
-    //     session cost and ~3x its speed. Kimi resends ~0.5–1M tokens of context
-    //     per request.
-    //   - Both sit on the $15 Go tier; GLM-5.3 is cheaper per token ($1.40/$4.40
-    //     vs $2/$10) and gets ~1.5x the requests per 5 h.
-    //
-    // HOW TO RUN THE TRIAL (details: getting_started/agentic-worklow/
-    // dual_harness_workflow.md §3.2): same task brief, same commit, two git
-    // worktrees — `build` in one, `build-hard` in the other. CONFIRM THE FOOTER
-    // shows GLM-5.2 vs GLM-5.3 before each run (see the V2 model rule at the
-    // top); if not, pick it with /models. Log per task: footer model, checks
-    // pass first try (make test / lint / mypy), review fixes you had to make,
-    // minutes, and Go usage % from the Console.
-    // DECIDE after ~10 hard tasks: keep `build-hard` only if it needs clearly
-    // fewer review fixes AND the shared Go pool holds; otherwise delete this block.
-    "build-hard": {
-      "mode": "primary",
-      "description": "TRIAL: build on GLM-5.3 for hard multi-file tasks, A/B-tested against `build` (GLM-5.2). Same permissions as build. Scarce $15 Go allowance.",
       "model": "opencode-go/glm-5.3#high",
       "permissions": [
         // Looser: apply edits without a per-diff prompt. Your gate is the
@@ -307,8 +278,130 @@
 
         // Hard stops LAST so nothing above can re-allow them. You ALWAYS commit
         // manually. V2 splits compound commands (`a && b`) and any deny wins.
-        { "action": "shell", "resource": "git commit *",    "effect": "deny" },
-        { "action": "shell", "resource": "git push *",      "effect": "deny" }
+        // `git * commit *` also catches `git -C <path> commit` and `git -c k=v
+        // commit`, the bypass .claude/hooks/guard.py normalises away. It over-matches
+        // a few harmless forms (`git stash push`, `git log --grep commit`): run those
+        // yourself. The rest mirror guard.py so both harnesses stop at the same gates.
+        { "action": "shell", "resource": "git commit *",       "effect": "deny" },
+        { "action": "shell", "resource": "git push *",         "effect": "deny" },
+        { "action": "shell", "resource": "git * commit *",     "effect": "deny" },
+        { "action": "shell", "resource": "git * push *",       "effect": "deny" },
+        { "action": "shell", "resource": "git reset --hard *", "effect": "deny" },
+        { "action": "shell", "resource": "gh pr create *",     "effect": "deny" },
+        { "action": "shell", "resource": "gh pr merge *",      "effect": "deny" },
+        // Real data never reaches an OpenCode Go model (C67): any command that
+        // names a real-data directory is refused, whatever the verb.
+        { "action": "shell", "resource": "*data/raw*",         "effect": "deny" },
+        { "action": "shell", "resource": "*data/processed*",   "effect": "deny" },
+        { "action": "shell", "resource": "*data/outputs*",     "effect": "deny" },
+        // Edits that are never the builder's: the protected roadmap, real data,
+        // secrets (the template stays editable), and the lock (regenerate it).
+        { "action": "edit", "resource": "*roadmap.html",       "effect": "deny" },
+        { "action": "edit", "resource": "*.env",               "effect": "deny" },
+        { "action": "edit", "resource": "*.env.*",             "effect": "deny" },
+        { "action": "edit", "resource": "*.env.example",       "effect": "allow" },
+        { "action": "edit", "resource": "data/raw/*",          "effect": "deny" },
+        { "action": "edit", "resource": "*/data/raw/*",        "effect": "deny" },
+        { "action": "edit", "resource": "data/processed/*",    "effect": "deny" },
+        { "action": "edit", "resource": "*/data/processed/*",  "effect": "deny" },
+        { "action": "edit", "resource": "data/outputs/*",      "effect": "deny" },
+        { "action": "edit", "resource": "*/data/outputs/*",    "effect": "deny" },
+        { "action": "edit", "resource": "uv.lock",             "effect": "deny" },
+        { "action": "edit", "resource": "*/uv.lock",           "effect": "deny" }
+      ]
+    },
+
+    // === BUILD-HARD — TRIAL (Tab-selectable) ================================
+    // Same permissions as `build` (copied verbatim) so the ONLY variable in the
+    // trial is the model. Use it for the hard tasks you would otherwise give to
+    // `build`: multi-file changes, cross-module refactors, tricky test failures.
+    //
+    // RULING D1 (Dec 1 2026): build-hard runs Kimi K3.1 Pro — Moonshot's newest
+    // model (released Oct 23 2026, 1M context; K3.1 Pro Highspeed is not on Go) —
+    // and `build` moves to GLM-5.3. The Nov 18 reasoning below favoured GLM-5.3 for
+    // long build sessions; it is kept as the record the trial now tests: does Kimi
+    // need clearly fewer review fixes than GLM-5.3 on hard tasks, at a cost the
+    // shared Go pool can carry? Kimi resends a large context per request, so watch
+    // the Console.
+    //
+    // NOV 18 REASONING (GLM-5.3 over Kimi K3.1 Pro, superseded by D1):
+    //   - Benchmarks favour Kimi (AA v5 46 vs 32; Terminal-Bench 4.0 67.2% vs 41.9%)
+    //     and Kimi wins SHORT hard sessions (Bito: 60.3% vs 51.2%).
+    //   - Long agentic sessions — which is what build work is — favour GLM-5.3
+    //     (Bito 20-turn: 74.0% vs 54.8%), at a quarter to a third of Kimi's
+    //     session cost and ~3x its speed. Kimi resends ~0.5–1M tokens of context
+    //     per request.
+    //   - Both sit on the $15 Go tier; GLM-5.3 is cheaper per token ($1.40/$4.40
+    //     vs $2/$10) and gets ~1.5x the requests per 5 h.
+    //
+    // HOW TO RUN THE TRIAL (details: getting_started/agentic-worklow/
+    // dual_harness_steps.md §3.2): same task brief, same commit, two git
+    // worktrees — `build` in one, `build-hard` in the other. CONFIRM THE FOOTER
+    // shows GLM-5.3 vs Kimi K3.1 Pro before each run (see the V2 model rule at the
+    // top); if not, pick it with /models. Log per task: footer model, checks
+    // pass first try (make test / lint / mypy), review fixes you had to make,
+    // minutes, and Go usage % from the Console.
+    // DECIDE after ~10 hard tasks: keep `build-hard` only if it needs clearly
+    // fewer review fixes AND the shared Go pool holds; otherwise delete this block.
+    "build-hard": {
+      "mode": "primary",
+      "description": "TRIAL: build on Kimi K3.1 Pro for hard multi-file tasks, A/B-tested against `build` (GLM-5.3). Same permissions as build. Scarcest $15 Go allowance.",
+      "model": "opencode-go/kimi-k3.1-pro#high",
+      "permissions": [
+        // Looser: apply edits without a per-diff prompt. Your gate is the
+        // git-diff review + manual commit.
+        { "action": "edit",  "resource": "*", "effect": "allow" },
+
+        // Shell: ask by default, then allow-list read-only git + quality gates.
+        // A pattern ending in ` *` also matches the bare command (`git status`).
+        { "action": "shell", "resource": "*",               "effect": "ask" },
+        { "action": "shell", "resource": "git status *",    "effect": "allow" },
+        { "action": "shell", "resource": "git diff *",      "effect": "allow" },
+        { "action": "shell", "resource": "git log *",       "effect": "allow" },
+        { "action": "shell", "resource": "git add *",       "effect": "allow" },
+        { "action": "shell", "resource": "make test",       "effect": "allow" },
+        { "action": "shell", "resource": "make lint",       "effect": "allow" },
+        { "action": "shell", "resource": "make eval",       "effect": "allow" },
+        { "action": "shell", "resource": "make diagrams",   "effect": "allow" },
+        { "action": "shell", "resource": "uv run pytest *", "effect": "allow" },
+        { "action": "shell", "resource": "uv run ruff *",   "effect": "allow" },
+        { "action": "shell", "resource": "uv run mypy *",   "effect": "allow" },
+        { "action": "shell", "resource": "pytest *",        "effect": "allow" },
+        { "action": "shell", "resource": "ruff *",          "effect": "allow" },
+        { "action": "shell", "resource": "mypy *",          "effect": "allow" },
+
+        // Hard stops LAST so nothing above can re-allow them. You ALWAYS commit
+        // manually. V2 splits compound commands (`a && b`) and any deny wins.
+        // `git * commit *` also catches `git -C <path> commit` and `git -c k=v
+        // commit`, the bypass .claude/hooks/guard.py normalises away. It over-matches
+        // a few harmless forms (`git stash push`, `git log --grep commit`): run those
+        // yourself. The rest mirror guard.py so both harnesses stop at the same gates.
+        { "action": "shell", "resource": "git commit *",       "effect": "deny" },
+        { "action": "shell", "resource": "git push *",         "effect": "deny" },
+        { "action": "shell", "resource": "git * commit *",     "effect": "deny" },
+        { "action": "shell", "resource": "git * push *",       "effect": "deny" },
+        { "action": "shell", "resource": "git reset --hard *", "effect": "deny" },
+        { "action": "shell", "resource": "gh pr create *",     "effect": "deny" },
+        { "action": "shell", "resource": "gh pr merge *",      "effect": "deny" },
+        // Real data never reaches an OpenCode Go model (C67): any command that
+        // names a real-data directory is refused, whatever the verb.
+        { "action": "shell", "resource": "*data/raw*",         "effect": "deny" },
+        { "action": "shell", "resource": "*data/processed*",   "effect": "deny" },
+        { "action": "shell", "resource": "*data/outputs*",     "effect": "deny" },
+        // Edits that are never the builder's: the protected roadmap, real data,
+        // secrets (the template stays editable), and the lock (regenerate it).
+        { "action": "edit", "resource": "*roadmap.html",       "effect": "deny" },
+        { "action": "edit", "resource": "*.env",               "effect": "deny" },
+        { "action": "edit", "resource": "*.env.*",             "effect": "deny" },
+        { "action": "edit", "resource": "*.env.example",       "effect": "allow" },
+        { "action": "edit", "resource": "data/raw/*",          "effect": "deny" },
+        { "action": "edit", "resource": "*/data/raw/*",        "effect": "deny" },
+        { "action": "edit", "resource": "data/processed/*",    "effect": "deny" },
+        { "action": "edit", "resource": "*/data/processed/*",  "effect": "deny" },
+        { "action": "edit", "resource": "data/outputs/*",      "effect": "deny" },
+        { "action": "edit", "resource": "*/data/outputs/*",    "effect": "deny" },
+        { "action": "edit", "resource": "uv.lock",             "effect": "deny" },
+        { "action": "edit", "resource": "*/uv.lock",           "effect": "deny" }
       ]
     },
 
@@ -334,7 +427,7 @@
     "build-gated": {
       "mode": "primary",
       "description": "Build with a pre-write diff gate on every edit. For unfamiliar code, new patterns, and learning sessions. Prefer plain `build` for multi-file refactors.",
-      "model": "opencode-go/glm-5.2#high",
+      "model": "opencode-go/glm-5.3#high",
       "permissions": [
         // Gate BEFORE the write, not after.
         { "action": "edit",  "resource": "*", "effect": "ask" },
@@ -355,8 +448,37 @@
         { "action": "shell", "resource": "ruff *",          "effect": "allow" },
         { "action": "shell", "resource": "mypy *",          "effect": "allow" },
 
-        { "action": "shell", "resource": "git commit *",    "effect": "deny" },
-        { "action": "shell", "resource": "git push *",      "effect": "deny" }
+        // Hard stops LAST — the same list as `build` (see the comments there).
+        // `git * commit *` also catches `git -C <path> commit` and `git -c k=v
+        // commit`, the bypass .claude/hooks/guard.py normalises away. It over-matches
+        // a few harmless forms (`git stash push`, `git log --grep commit`): run those
+        // yourself. The rest mirror guard.py so both harnesses stop at the same gates.
+        { "action": "shell", "resource": "git commit *",       "effect": "deny" },
+        { "action": "shell", "resource": "git push *",         "effect": "deny" },
+        { "action": "shell", "resource": "git * commit *",     "effect": "deny" },
+        { "action": "shell", "resource": "git * push *",       "effect": "deny" },
+        { "action": "shell", "resource": "git reset --hard *", "effect": "deny" },
+        { "action": "shell", "resource": "gh pr create *",     "effect": "deny" },
+        { "action": "shell", "resource": "gh pr merge *",      "effect": "deny" },
+        // Real data never reaches an OpenCode Go model (C67): any command that
+        // names a real-data directory is refused, whatever the verb.
+        { "action": "shell", "resource": "*data/raw*",         "effect": "deny" },
+        { "action": "shell", "resource": "*data/processed*",   "effect": "deny" },
+        { "action": "shell", "resource": "*data/outputs*",     "effect": "deny" },
+        // Edits that are never the builder's: the protected roadmap, real data,
+        // secrets (the template stays editable), and the lock (regenerate it).
+        { "action": "edit", "resource": "*roadmap.html",       "effect": "deny" },
+        { "action": "edit", "resource": "*.env",               "effect": "deny" },
+        { "action": "edit", "resource": "*.env.*",             "effect": "deny" },
+        { "action": "edit", "resource": "*.env.example",       "effect": "ask" },   // keep the gate
+        { "action": "edit", "resource": "data/raw/*",          "effect": "deny" },
+        { "action": "edit", "resource": "*/data/raw/*",        "effect": "deny" },
+        { "action": "edit", "resource": "data/processed/*",    "effect": "deny" },
+        { "action": "edit", "resource": "*/data/processed/*",  "effect": "deny" },
+        { "action": "edit", "resource": "data/outputs/*",      "effect": "deny" },
+        { "action": "edit", "resource": "*/data/outputs/*",    "effect": "deny" },
+        { "action": "edit", "resource": "uv.lock",             "effect": "deny" },
+        { "action": "edit", "resource": "*/uv.lock",           "effect": "deny" }
       ]
     }
   },
@@ -381,7 +503,7 @@
   // Each specialist rule is INLINED into its agent's prompt, so it loads only when
   // that agent runs, not on every session (the per-agent equivalent of Cursor's
   // glob scoping). OpenCode 2.x does NOT expand {file:...} in agent files (probed
-  // 2026-11-18, ADR-001 §14 row 8), so each agent file is half generated:
+  // 2026-11-18, ADR-0001 §14 row 8), so each agent file is half generated:
   //   frontmatter  (model, mode, permissions) -> edit in .opencode/agents/<name>.md
   //   body         -> edit the sources, then `make opencode-agents`:
   //                   .github/docs/prompts/agents/<name>.md (shared with Claude),
@@ -390,10 +512,10 @@
   //   Never edit a body by hand — pre-commit and CI reject drift.
   // The `instructions` list above is different: it DOES load in 2.x (same probe).
   //
-  //   eval-guardian.md    -> testing-and-eval.mdc + provenance + dbt-sql
+  //   eval-guardian.md    -> testing-and-eval.mdc + provenance.mdc + dbt-sql.mdc
   //   docs-sync.md        -> architecture-docs.mdc
   //   docs-fix.md         -> architecture-docs.mdc + git-workflow.mdc
-  //   security-auditor.md -> observability.mdc + ai-sdk-patterns.mdc + cli-patterns
+  //   security-auditor.md -> observability.mdc + ai-sdk-patterns.mdc + cli-patterns.mdc
   //   pattern-scout.md    -> ai-sdk-patterns.mdc
   //   learn.md            -> learning-mode.mdc            (mode: primary, Tab-selectable)
   //

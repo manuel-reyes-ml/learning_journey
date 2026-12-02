@@ -3,7 +3,7 @@
 - **Status:** Proposed
 - **Date:** 2026-09-03
 - **Deciders:** Manuel Reyes
-- **Related:** ADR-0001 (command context loading), ADR-0002 (plan artifact ownership)
+- **Related:** ADR-0003 (command context loading), ADR-0004 (plan artifact ownership)
 - **Amends:** CORRECTION 39 §11
 
 ## Context
@@ -37,7 +37,7 @@ before any agent or model is invoked. The agent's `permission` map governs the a
 *Bash tool*. It does not govern template expansion, because at expansion time there is
 no agent yet. `bash: "deny"` and command-template `!` are simply not the same gate.
 
-This is not a defect to route around — it is how the layering works, and ADR-0001
+This is not a defect to route around — it is how the layering works, and ADR-0003
 depends on it (the context scripts must run under `plan-cloud`, which is `bash: "deny"`).
 The problem is that the boundary was documented in the wrong place, so a reader — or a
 future me — could reasonably conclude that a `deny` in `opencode.jsonc` prevents shell
@@ -47,7 +47,7 @@ Compounding evidence: the local `plan` agent fabricated repository findings on f
 five runs when handed empty or contentless context (a PII remediation audit, a
 reconciliation questionnaire, a DocSync design review), each a restatement of the loaded
 `.mdc` rules presented as observation. It never once reported receiving nothing. So the
-model cannot be relied on as a backstop either. See ADR-0004 (owed).
+model cannot be relied on as a backstop either. See ADR-0008.
 
 ## Decision
 
@@ -61,7 +61,7 @@ Concretely:
   `// read-only for AGENT-INITIATED actions; command-template ! is NOT gated here`
    on all three plan agents. A comment that overstates a guarantee is worse than none.
 2. **All command shell lives in** `.github/scripts/*.sh` — one reviewable file per
-  command, per ADR-0001. Ad-hoc `!` in a wrapper is not permitted; the wrapper's two
+  command, per ADR-0003. Ad-hoc `!` in a wrapper is not permitted; the wrapper's two
    lines are the whole of its shell surface.
 3. **Those scripts are read-only by convention, enforced by review.** The one
   deliberate exception is `labels_run.sh`, which writes to GitHub; it is named `_run`
@@ -78,13 +78,13 @@ Concretely:
 ## Alternatives considered
 
 **Treat the bypass as a bug and wait for an upstream fix.** Rejected: it is a layering
-consequence, not a defect, and ADR-0001's context scripts require the behaviour. Waiting
+consequence, not a defect, and ADR-0003's context scripts require the behaviour. Waiting
 would leave the false comment in place indefinitely.
 
 **Forbid** `!` **in command files entirely; have agents fetch context via tools.** Rejected
 on evidence. `plan` runs under `bash: "deny"` so its Bash tool genuinely is blocked, and
 a 9B model that fabricates five times out of five is not a dependable executor of "read
-this file first." This would trade deterministic shell for the exact failure mode ADR-0001
+this file first." This would trade deterministic shell for the exact failure mode ADR-0003
 was written to eliminate.
 
 **Route regulated work through a harness without template shell.** Rejected as
@@ -120,12 +120,12 @@ untested item in the harness and should be probed before the next build session.
 > **Resolved 2026-11-18 (additive note).** Probed: the imports do **not** resolve in
 > OpenCode 2.x, so the six specialist routes had indeed never loaded. As predicted, the
 > agents were running on the `instructions` rules alone — confirmed in the same session,
-> where those rules *do* load. Fixed by generating `.opencode/agents/` — see ADR-001 §14
+> where those rules *do* load. Fixed by generating `.opencode/agents/` — see ADR-0001 §14
 > row 8.
 
 ## Falsifier
 
 Reverse if OpenCode gates command-template `!` through the agent `permission` map in a
-future release — at which point `bash: "deny"` becomes a true gate, ADR-0001's scripts
+future release — at which point `bash: "deny"` becomes a true gate, ADR-0003's scripts
 break under `plan-cloud`, and both decisions need revisiting together. Re-run probe 3
 (marker file to `/tmp` under `bash: "deny"`) after any OpenCode minor-version bump.

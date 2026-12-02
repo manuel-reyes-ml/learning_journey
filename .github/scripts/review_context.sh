@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# review_context.sh — context loader for /review. Read-only. See ADR-0001.
+# review_context.sh — context loader for /review. Read-only. See ADR-0003.
 set -uo pipefail
 run() { echo "===== $1 ====="; shift; "$@" 2>&1 || echo "(non-zero exit — findings above are the payload)"; echo; }
 

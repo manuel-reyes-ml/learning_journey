@@ -1,9 +1,14 @@
-> ⚠️ **Harness boundary — stated because the original OpenCode agent guaranteed
-> otherwise.** That agent ran on a local model and could promise "proprietary code
-> never leaves the machine." **Claude Code cannot make that promise** — there is no
-> local-model path. The control here is the *repository*, not the model: this agent
-> runs only against public, synthetic-data-only repos. If you encounter what looks
-> like real participant data, a client identifier, or a production figure, **stop and
-> report it as 🔴 Blocking immediately** — its presence is itself the finding.
-> Open and read the following rule files located at .claude/rules/ directory:
-> observability.md, ai-sdk-patterns.md and cli-patterns.md.
+> ⚠️ **Claude Code note — three harness facts change how you work.**
+>
+> - **Real data.** Claude models are approved to read real data, read-only, in the
+>   proprietary repo (CORRECTION 67, with Daybright's approval). You may open
+>   `data/raw|processed|outputs` there when a check needs it; every value you report is
+>   masked, and nothing real goes into a file OpenCode reads.
+> - **Rules.** A path-scoped rule loads only when you open a file that matches it, and
+>   an audit of a `git diff` may open none. **Before you start, Read these in full:**
+>   `.claude/rules/observability.md`, `.claude/rules/ai-sdk-patterns.md` and
+>   `.claude/rules/cli-patterns.md`. They are the standard you audit against; OpenCode
+>   inlines the same three into its copy of this agent.
+> - **`.env*` reads are denied here, `.env.example` included** (`settings.json` and
+>   `.claude/hooks/guard.py`). Report the "empty values" check as *unverified in this
+>   harness*, and do not work around the deny through another command.

@@ -31,7 +31,8 @@
 - [ ] Retries via **`stamina`** — capped attempts *and* total time, jittered, transient errors only
 - [ ] Formatting/linting by **`ruff`** (`format` + `check`) — Black and standalone isort are retired
 - [ ] Conventional Commits · semver · clean, readable commit history
-- [ ] `Dockerfile` builds and runs using **`uv sync --frozen`** — never `pip install`
+- [ ] `Dockerfile` builds and runs using **`uv sync --frozen`** for the dependency layer and
+      **`uv sync --locked`** for the final sync — never `pip install`
 - [ ] `.env.example` present with **empty** values · `.env` gitignored
 - [ ] `AGENTS.md` and `.cursor/rules/` committed
 - [ ] "No vibe coding": every line understood and reviewed before merge (incl. AI-suggested code)
@@ -40,7 +41,8 @@
 - [ ] `pytest` suite passes locally and in CI
 - [ ] Coverage at/above target `<e.g. 80%>` on core logic
 - [ ] **GitHub Actions** green: lint (ruff) · format check · types (mypy) · tests · **eval gate**
-- [ ] CI installs with **`uv sync --frozen`** (fails on a stale lock; never re-resolves)
+- [ ] CI installs with **`uv sync --locked`** (fails on a stale lock; never re-resolves —
+      `--frozen` skips the staleness check, CORRECTION 65)
 - [ ] `conftest.py` carries the **`_reset_structlog`** fixture (`cache_logger_on_first_use=False`)
       and **`_no_retry_sleeps`** (`stamina.set_active(False)`)
 - [ ] Load-bearing log events have **field-level assertions** via `structlog.testing.capture_logs`

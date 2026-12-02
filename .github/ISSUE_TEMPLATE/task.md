@@ -59,7 +59,7 @@ assignees: ""
 ---
 ## 🧪 Validation Plan (local)
 **Smoke**
-- [ ] `uv sync --frozen` succeeds (lock in sync)
+- [ ] `uv sync --locked` succeeds (lock in sync)
 - [ ] `uv run python -c "import <package>"` passes
 - [ ] Notebook cell(s) run clean
 - [ ] `uv run ruff check src/ tests/` · `uv run mypy src/` clean

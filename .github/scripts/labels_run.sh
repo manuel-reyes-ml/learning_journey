@@ -3,7 +3,7 @@
 #
 # Named `_run`, not `_context`, so the exception is visible at the call site.
 # It creates/updates GitHub labels and regenerates the reference doc. Per
-# ADR-0003 the agent permission map does NOT gate this — review is the gate.
+# ADR-0005 the agent permission map does NOT gate this — review is the gate.
 set -uo pipefail
 TARGET="${1:-}"
 echo "===== TARGET REPO ====="

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # ---------------------------------------------------------------------------
-# task_brief_context.sh — context loader for /task-brief. Read-only. ADR-0001.
+# task_brief_context.sh — context loader for /task-brief. Read-only. ADR-0003.
 #
 # Emits ISSUE_NUMBER as its first line. The shared body reads the Issue number
 # from that line rather than from `$1`, because argument substitution differs
 # per harness: `$1` interpolates on OpenCode and is literal in a Claude Code
-# skill body (ADR-0006). The number enters here, through the invocation.
+# skill body (ADR-0011). The number enters here, through the invocation.
 # ---------------------------------------------------------------------------
 set -uo pipefail
 

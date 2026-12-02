@@ -80,7 +80,7 @@ If an edge case needs scope expansion, **stop and explain tradeoffs.**
 
 ## Validation Commands
 ```bash
-uv sync --frozen
+uv sync --locked
 uv run python -c "import <package>"
 uv run ruff check src/ tests/
 uv run ruff format --check src/ tests/

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# commit_msg_context.sh — context loader for /commit-msg. Read-only. See ADR-0001.
+# commit_msg_context.sh — context loader for /commit-msg. Read-only. See ADR-0003.
 set -uo pipefail
 echo "===== STAGED DIFF (full) ====="
 staged=$(git diff --staged 2>&1)

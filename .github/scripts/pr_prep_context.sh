@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# pr_prep_context.sh — context loader for /pr-prep. Read-only. See ADR-0001.
+# pr_prep_context.sh — context loader for /pr-prep. Read-only. See ADR-0003.
 set -uo pipefail
 BASE="${1:-main}"
 emit() {

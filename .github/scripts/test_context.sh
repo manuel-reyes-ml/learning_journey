@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# test_context.sh — context loader for /test. Read-only. See ADR-0001.
+# test_context.sh — context loader for /test. Read-only. See ADR-0003.
 set -uo pipefail
 echo "===== PYTEST RUN ====="
 uv run pytest tests/ -v --tb=short 2>&1 || echo "(pytest exited non-zero — failures above are the payload, not a CONTEXT_ERROR)"

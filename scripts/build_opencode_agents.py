@@ -4,7 +4,7 @@
 WHY THIS SCRIPT EXISTS
 ----------------------
 OpenCode 2.x does **not** expand `{file:...}` inside a Markdown agent body. Probed
-directly on 2026-11-18 (ADR-001 §14): `docs-sync`, launched as a real subagent and
+directly on 2026-11-18 (ADR-0001 §14): `docs-sync`, launched as a real subagent and
 told not to read any files, quoted both of its import lines back verbatim and could
 name neither its own role nor its rule's globs. A non-empty body also *replaces*
 OpenCode's base prompt, so every custom agent was running on `AGENTS.md` plus its
@@ -94,7 +94,7 @@ BANNER: Final[str] = (
     "     Edit the frontmatter above freely; it is the source for this agent's settings.\n"
     "     Edit the body at its sources, then run `make opencode-agents`:\n"
     "{sources}"
-    "     OpenCode 2.x does not expand {{file:...}} in agent files (ADR-001 §14).\n"
+    "     OpenCode 2.x does not expand {{file:...}} in agent files (ADR-0001 §14).\n"
     "-->\n"
 )
 

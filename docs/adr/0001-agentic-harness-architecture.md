@@ -1,6 +1,10 @@
-# ADR-001 — Agentic Harness Architecture
+# ADR-0001 — Agentic Harness Architecture
 
 **Status:** Accepted · **Date:** 2026-08-18 · **Supersedes:** dual-harness Cursor + OpenCode framing
+
+> **Amended by ADR-0010 (2026-12-01):** the local-model routing in §2, §5, §6 and §9 is
+> retired — local models were removed in Nov 2026 — and the data boundary is redrawn there.
+
 **Roadmap:** v10.0, CORRECTIONS 39–41 · **Deciders:** Manuel Reyes
 **Review gate:** one full billing cycle (see §8)
 
@@ -453,7 +457,7 @@ One head-to-head found OpenCode **78% longer** than Claude Code on identical tas
 | 5 | **$5 first month ended 2026-08-24**; "Use balance" is now **"Extra Usage"** (keep it OFF) | §12 checklist wording |
 | 6 | **Security-auditor corrected** — it runs on cloud GLM-5.2 (0-day retention), not a local model | §6 subagent description |
 | 7 | **`build-hard` added as a TRIAL** — GLM-5.3, same permissions as `build`, A/B-tested against `build` (GLM-5.2). Kimi K3.1 Pro was considered and kept on planning/review: it wins short hard sessions but costs more and is slower in long build sessions. Built-in `general` and `explore` pinned to GLM-5.2 so helpers never inherit a $15 model | §5 *Build* rows; §6 agent count (12 agents during the trial) |
-| 8 | **OpenCode agent files are now GENERATED.** OpenCode 2.x does not expand `{file:...}` in an agent body. Probe 2026-11-18: `docs-sync`, launched as a real subagent and told not to read files, quoted both import lines verbatim and could name neither its role nor its rule's globs. A non-empty body also replaces OpenCode's base prompt, so all six custom agents had been running on `AGENTS.md` + their description only (permissions were unaffected). Fix: each agent file keeps its hand-edited frontmatter; `scripts/build_opencode_agents.py` regenerates only the body from the same shared prompts Claude uses (`.github/docs/prompts/agents/`), an optional `<name>.opencode-delta.md`, and the agent's rules (`RULES` table). No second copy of any setting or text. Fails closed on a missing or empty source; drift blocked by the `opencode-agents-check` pre-commit hook and CI. The global `instructions` list **does** load in 2.x (same day: Plan-Cloud quoted two always-on rules without reading files) | Agent rule routing via `{file:...}` imports; ADR-005 *Unresolved* item |
+| 8 | **OpenCode agent files are now GENERATED.** OpenCode 2.x does not expand `{file:...}` in an agent body. Probe 2026-11-18: `docs-sync`, launched as a real subagent and told not to read files, quoted both import lines verbatim and could name neither its role nor its rule's globs. A non-empty body also replaces OpenCode's base prompt, so all six custom agents had been running on `AGENTS.md` + their description only (permissions were unaffected). Fix: each agent file keeps its hand-edited frontmatter; `scripts/build_opencode_agents.py` regenerates only the body from the same shared prompts Claude uses (`.github/docs/prompts/agents/`), an optional `<name>.opencode-delta.md`, and the agent's rules (`RULES` table). No second copy of any setting or text. Fails closed on a missing or empty source; drift blocked by the `opencode-agents-check` pre-commit hook and CI. The global `instructions` list **does** load in 2.x (same day: Plan-Cloud quoted two always-on rules without reading files) | Agent rule routing via `{file:...}` imports; ADR-0005 *Unresolved* item |
 
 **Recorded but not decided:**
 - ⚠️ Artificial Analysis lists **GLM-5.2 as deprecated by Z.ai** and has no Index v5 score for it. The build default stands until a successor is chosen.

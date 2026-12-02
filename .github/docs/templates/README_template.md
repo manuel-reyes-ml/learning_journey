@@ -55,9 +55,10 @@
 
 - **Runs on:** <deploy target — Docker on <host> / ECS / scheduled job> · **cadence:** <daily 06:00 ET>
 - **Depended on by:** <the downstream consumer, team, or process — or "portfolio demo only">
-- **Deploy path:** GitHub Actions → `uv sync --frozen` → Docker image → <target>
-- **Observability:** `structlog` JSON to stdout; canonical events `<event_a>`, `<event_b>`;
-  run context bound via `run_id` contextvar
+- **Deploy path:** GitHub Actions → `uv sync --locked` → Docker image → <target>
+- **Observability:** `structlog` — JSONL file via `--log-file`, JSON on stderr with
+  `LOG_FORMAT=json` (stdout carries only the result); canonical events `<event_a>`,
+  `<event_b>`; run context bound via a full-`uuid7` `run_id` contextvar
 - **Reliability:** <success rate over N runs> · <freshness / SLA> · retries via `stamina`
   (<N> attempts, <T>s total cap, transient only) · failure path: <retry → alert → manual review>
 - **Blocking gates to merge:** ruff · mypy · pytest · **eval thresholds** (see [Evaluation](#-evaluation))
@@ -107,7 +108,7 @@ flowchart LR
 <!-- 3 steps max, copy-paste. pyproject.toml + uv.lock are the single source of deps. -->
 ```bash
 git clone https://github.com/manuel-reyes-ml/<repo>.git && cd <repo>
-uv sync --frozen             # exact locked env; fails loudly if uv.lock is stale
+uv sync --locked             # exact locked env; fails loudly if uv.lock is stale
 cp .env.example .env         # add keys; never commit real secrets
 uv run python -m <package> --help
 ```

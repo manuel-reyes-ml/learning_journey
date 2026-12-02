@@ -82,25 +82,37 @@ FORBIDDEN_CMDS: Final[tuple[str, ...]] = (
     r"\bblack\b",           # retired in favour of ruff format
 )
 
-# --- paths that must never be read (proprietary / secrets / source-of-truth) -----
+# --- paths that must never be read (secrets / source-of-truth) -------------------
 DENY_READ: Final[tuple[str, ...]] = (
     "*.env", "*.env.*", "**/.env", "**/.env.*",
-    "**/data/raw/**", "**/data/processed/**", "**/data/outputs/**",
     "**/credentials*", "**/*.pem", "**/*.key",
     "**/roadmap.html",
 )
 
+# --- real data: readable, never writable -------------------------------------------
+# Claude models are approved to READ real data (CORRECTION 67 · ADR-0010, with
+# Daybright's approval), so these paths are not in DENY_READ. No agent writes them.
+# OpenCode Go models may not read them at all: opencode.jsonc denies that side.
+REAL_DATA: Final[tuple[str, ...]] = (
+    "**/data/raw/**", "**/data/processed/**", "**/data/outputs/**",
+)
+
 # --- paths that must never be written --------------------------------------------
-DENY_WRITE: Final[tuple[str, ...]] = DENY_READ + (
+DENY_WRITE: Final[tuple[str, ...]] = DENY_READ + REAL_DATA + (
     "**/docs/adr/**",        # immutable once accepted: supersede, never rewrite
     "**/architecture.dsl",   # single Structurizr model source
     "**/docs/diagrams/**",   # generated exports: `make diagrams`
+    "**/docs/dbt-docs/**",   # generated dbt docs site: `dbt docs generate`
     "**/uv.lock",            # regenerate with `uv lock`, never hand-edit
 )
 
 # --- docs-only profile: the writable surface for the docs-fix subagent ------------
 DOCS_ALLOW: Final[tuple[str, ...]] = ("*.md", "**/*.md", "*.mdx", "**/*.mdx", "**/docs/**")
-DOCS_EXTRA_DENY: Final[tuple[str, ...]] = ("**/.github/**", "**/.opencode/**", "**/.cursor/**", "**/.claude/**")
+DOCS_EXTRA_DENY: Final[tuple[str, ...]] = (
+    "**/.github/**", "**/.opencode/**", "**/.cursor/**", "**/.claude/**",
+    # The agents' own contract (D2, Dec 1 2026): docs-fix proposes, never writes.
+    "**/AGENTS.md", "**/CLAUDE.md",
+)
 
 WRITE_TOOLS: Final[set[str]] = {"Edit", "Write", "NotebookEdit", "MultiEdit"}
 READ_TOOLS: Final[set[str]]= {"Read", "NotebookRead"}
@@ -116,7 +128,7 @@ def block(reason: str) -> None:
     # as structured JSON — a prose message there is at best ignored, at worst
     # confuses the parser. The block itself still lands (exit 2 does that), but
     # Claude would be refused with no idea why and would likely just retry.
-    print(f"BlOCKED by .claude/hooks/guard.py - {reason}", file=sys.stderr)
+    print(f"BLOCKED by .claude/hooks/guard.py - {reason}", file=sys.stderr)
     sys.exit(2)
 
 
@@ -171,8 +183,8 @@ def main() -> None:
     """Inspect one PreToolUse event and allow or block it."""
     try:
     # Claude Code pipes the event in as JSON on stdin — no arguments. Because
-    # stdin is a slot the caller wires up, `make claude-verify` can feed the same
-    # bytes with `echo` and exercise the exact production path, not a mock.
+    # stdin is a slot the caller wires up, a test (or a shell probe) can feed the
+    # same bytes with `echo` and exercise the exact production path, not a mock.
     #
     # `sys.stdin` is a file object, so `json.load()` reads it directly
     # (`json.loads()` is the string form). A JSON object becomes a dict, so
@@ -222,16 +234,32 @@ def main() -> None:
 
     if tool in READ_TOOLS and matches(path, DENY_READ):
         block(
-            f"{path} is immutable or generated. Propose the change and hand it "
-            "to me — ADRs are superseded not rewritten, diagrams are regenerated."
+            f"{path} holds secrets, keys or the protected roadmap and must not be "
+            "read in this harness. Say what you needed from it and I will check it."
         )
-    if PROFILE == "docs-only":
+
+    # DENY_WRITE was defined but never checked before 2026-12-01: every Write/Edit was
+    # allowed through this hook, and only settings.json `permissions.deny` stood in the
+    # way. Checked for every profile, BEFORE the docs-only allow-list, so docs-fix can
+    # never write an ADR or roadmap.html just because it ends in .md or sits in docs/.
+    if tool in WRITE_TOOLS and matches(path, DENY_WRITE):
+        block(
+            f"{path} is real data, immutable, generated or protected. Propose the change "
+            "and hand it to me — real data is read-only, ADRs are superseded not "
+            "rewritten, diagrams and uv.lock are regenerated, roadmap.html changes go "
+            "through an approved correction."
+        )
+
+    if PROFILE == "docs-only" and tool in WRITE_TOOLS:
         if matches(path, DOCS_EXTRA_DENY):
-            block(f"{path} is config/tooling, not a doc describing code.")
+            block(
+                f"{path} is config/tooling or the agents' own contract, not a doc "
+                "describing code. Propose the change instead."
+            )
         if not matches(path, DOCS_ALLOW):
             block(
                 f"{path} is not a documentation file. This agent edits docs only; "
-                "report the exact change and hand it to Build mode."
+                "report the exact change and hand it to the build agent."
             )
 
     sys.exit(0)

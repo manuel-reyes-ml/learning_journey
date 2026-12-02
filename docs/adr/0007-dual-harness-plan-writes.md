@@ -9,6 +9,12 @@
 > **Numbering note:** ADR-0004 is contested between subagent routing and the still-unwritten
 > local-planner fitness record. Confirm the chain with `ls docs/adr` before committing.
 
+> **Resolved 2026-12-01 (additive note):** the set was renumbered once, in file order, and
+> every file name now carries four digits: 0003 command context loading · 0004 plan
+> artifact ownership · 0005 command shell trust boundary · 0006 subagent routing · 0007
+> dual-harness plan writes · 0008 local-planner fitness · 0009 generated Claude rules.
+> References inside these records were updated to those numbers.
+
 ## Context
 
 ADR-0004 assigned the plan-artifact write to OpenCode alone, on the grounds that OpenCode's permission model is a versioned glob that either matches or does not, while Claude Code's depends on `context: fork` + `agent:` — a path with open defects against
@@ -79,7 +85,7 @@ approval, that is arguably better than isolation.
 **Negative.** Two permission layers now grant the same write, so a future change to the
 plan path must be made in two places; both are named here and in the stub comment to
 limit the drift. Claude Code loses context isolation for this command, so a long brief
-occupies the main conversation. The single-owner property of ADR-0002 is gone, and with
+occupies the main conversation. The single-owner property of ADR-0004 is gone, and with
 it the simplicity of "only OpenCode writes here."
 
 **Unverified at time of writing.** Whether `$1` substitutes *before* the `!` shell runs

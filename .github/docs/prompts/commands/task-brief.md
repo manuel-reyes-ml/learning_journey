@@ -7,11 +7,11 @@ supplied by `.github/scripts/task_brief_context.sh`.
 **Read the Issue number from the `ISSUE NUMBER` block** (`ISSUE_NUMBER=<n>`). Do not
 look for a `$1` token anywhere in this file: argument substitution differs per harness —
 it interpolates on OpenCode and is literal in a Claude Code skill body — so this body
-does not use it (ADR-0006). Everywhere below, `<n>` means the number on that line.
+does not use it (ADR-0011). Everywhere below, `<n>` means the number on that line.
 
 **Do not attempt to load any context yourself.** This body contains no `!` blocks and no
 `@` references by design: substitution is single-pass, so either would arrive as literal
-text and silently never run (ADR-003, `command-context-loading`).
+text and silently never run (ADR-0003, `command-context-loading`).
 
 **Check the context first.** If a block is missing, empty, or shows a line beginning
 `CONTEXT_ERROR`, **STOP and report which one**. Do not infer, reconstruct, or reason
@@ -60,7 +60,7 @@ template's structure exactly.
   (CORRECTION 65). If the `BRIEF TEMPLATE` block still shows `--frozen`, use `--locked`
   anyway and flag the template line in your report.
 - **Deliverable Summary** and **Stop Conditions:** keep the standard formats, including
-  commit-gate status and the stop conditions for proprietary data reaching this harness
+  commit-gate status and the stop conditions for real data reaching an OpenCode Go model
   and for a destructive edit without a capability audit
 
 Every entry in **Files to Change** must correspond to a path that appeared in the
@@ -103,9 +103,10 @@ Rules governing the write — these are constraints, not suggestions:
 5. **If your harness denies the write, do not work around it.** Output the brief and say
    plainly that it was not persisted and why. Do not retry through a shell command, a
    different path, or a different agent.
-6. **No proprietary or client data in the brief.** Synthetic or redacted only. If the
-   Issue body contains real plan, participant or employer data, stop and report rather
-   than copying it into a committed file.
+6. **No real values in the brief.** OpenCode executes it, and OpenCode Go models never
+   see real data (CORRECTION 67). Describe shapes — field names, types, rules — never
+   values or identifying counts. If the Issue body contains real plan, participant or
+   employer data, stop and report rather than copying it into the brief.
 
 Then output the brief in full for my review.
 

@@ -12,8 +12,10 @@
 > Split from the former `python-production-standards.mdc` (v10.0 rules restructure).
 > Corrected against **Correction 13** (uv + `uv sync --frozen`) and **Correction 14**
 > (ADR / C4 / Structurizr artifacts in the tree).
-> Synced to **Correction 28** (Python 3.14 floor, standard GIL build) and **Correction 42**
-> (dual harness: OpenCode writer + Claude Code read-only reviewer).
+> Synced to **Correction 28** (Python 3.14 floor, standard GIL build), **Correction 42**
+> (dual harness: OpenCode writer + Claude Code read-only reviewer) and **Correction 67**
+> (Claude Code plans, reviews and may read real data; OpenCode executes on code and
+> synthetic data only).
 > Lockfile flags corrected Oct 2026 (**CORRECTION 65**): `--locked` is the staleness check
 > (CI, final Docker sync); `--frozen` skips it (Docker dependency layer only). See 📦 and 🐳.
 > Reviewed Nov 2026: pinned uv image, non-root user, `persist-credentials: false`, a real
@@ -27,14 +29,14 @@
 project_name/
 ├── AGENTS.md                     # Portable agent contract — the single behaviour source
 ├── CLAUDE.md                     # 🆕 `@AGENTS.md` import + Claude-only addenda (see Harness Layer)
-├── opencode.jsonc                # OpenCode config at the ROOT, not in .opencode/ (ADR-001 §5a)
+├── opencode.jsonc                # OpenCode config at the ROOT, not in .opencode/ (ADR-0001 §5a)
 ├── .opencode/                    # agents/ · commands/ · plugins/ ONLY — plural dir names
 │   ├── agents/                   # docs-fix · docs-sync · eval-guardian
 │   │   └── ...                   # learn · pattern-scout · security-auditor
 │   └── commands/                 # thin wrappers → .github/docs/prompts/commands/
-├── .claude/                      # 🆕 Claude Code — read-only reviewer harness (C42)
+├── .claude/                      # 🆕 Claude Code — planner / reviewer harness (C42, C67)
 │   ├── settings.json             # plan mode · deny/ask/allow · PreToolUse hook (committed)
-│   ├── hooks/guard.py            # ENFORCEMENT — blocks commit/push, .env + data/* access
+│   ├── hooks/guard.py            # ENFORCEMENT — blocks commit/push, .env reads, data/* writes
 │   ├── skills/<name>/SKILL.md    # thin stubs → .github/docs/prompts/commands/<name>.md
 │   ├── agents/                   # GENERATED — scripts/build_claude_agents.py
 │   ├── output-styles/learn.md    # GENERATED — Claude twin of learning-mode.mdc
@@ -113,7 +115,7 @@ project_name/
 ├── scripts/                      # One-off scripts (synthetic data, migrations)
 │   ├── build_claude_agents.py    # 🆕 generator — Claude subagents have no import mechanism
 │   ├── build_claude_rules.py     # 🆕 generator — .claude/rules/ does not expand @path
-│   ├── build_opencode_agents.py  # 🆕 generator — OpenCode 2.x does not expand {file:...} (ADR-001 §14)
+│   ├── build_opencode_agents.py  # 🆕 generator — OpenCode 2.x does not expand {file:...} (ADR-0001 §14)
 │   └── check_hook_versions.py    # 🆕 read-only check — hook pins match uv.lock (C21 item 6)
 ├── data/
 │   ├── synthetic/                # ✅ In Git — demo data
@@ -163,9 +165,12 @@ touch src/py.typed
 - **Commit:** `settings.json`, `hooks/`, `skills/`, `agents/`, `rules/`, `output-styles/`.
   **Never commit:** `**/.claude/settings.local.json`, `**/CLAUDE.local.md`,
   `**/.claude/agent-memory-local/` (see the `.gitignore` block below).
-- **Privacy boundary.** The Claude layer ships only in public, synthetic-data repos. The
-  proprietary 1099 / DataVault repo is never opened in Claude Code (C42 §7); it carries the
-  deny-all *tripwire* `.claude/settings.json` + stop-only `CLAUDE.md` instead.
+- **Privacy boundary (C67 · ADR-0010).** Claude models may read real data, read-only, in
+  the proprietary 1099 / DataVault repo — with Daybright's approval, model training off
+  and the transcript-sharing `env` flags set. OpenCode Go models get code and synthetic
+  data only: `read`, `edit` and shell denies on `data/raw|processed|outputs` in
+  `opencode.jsonc` and every agent. The C42 §7 deny-all *tripwire* is retired. Public
+  repos stay synthetic-only.
 - **Size.** `CLAUDE.md` + `AGENTS.md` ≤ ~200 lines combined; push depth into skills and ADRs.
 
 ---

@@ -10,7 +10,7 @@ disable-model-invocation: true
 <!-- STUB. Instructions live once at .github/docs/prompts/commands/task-brief.md and are
      shared with OpenCode. Edit the prompt body, not this file.
 
-     NO CLAUDE_PROJECT_DIR ANYWHERE (no dollar-brace form) — DELIBERATE (ADR-0006). Claude Code statically
+     NO CLAUDE_PROJECT_DIR ANYWHERE (no dollar-brace form) — DELIBERATE (ADR-0011). Claude Code statically
      analyses every bang-backtick command and REFUSES any containing shell expansion
      ("Contains simple_expansion"), command substitution or brace expansion
      (anthropics/claude-code#43713, #11645). that variable in dollar-brace form is an expansion, so
@@ -18,7 +18,7 @@ disable-model-invocation: true
 
      Verified on this harness: expansion-free bang-backtick lines DO execute at level 1.
 
-     NO `context: fork` AND NO `agent:` — DELIBERATE (ADR-0005). This command WRITES the
+     NO `context: fork` AND NO `agent:` — DELIBERATE (ADR-0007). This command WRITES the
      brief to .github/plans/. Plan and Explore are both read-only, and `agent:` is
      reported as ignored when a skill runs via the Skill tool (#17283, #49559), failing
      OPEN to a wider tool pool. Unforked puts the boundary in .claude/settings.json:

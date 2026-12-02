@@ -11,7 +11,7 @@
 > (3) the §4 open question is settled — paid models draw on **one shared allowance**;
 > (4) this repo's config replaced **Kimi K3 with Kimi K3.1 Pro** (same $15 tier, more requests);
 > (5) the repo config is now **OpenCode 2.x format with no local models** — the §7 local-plan
-> pattern describes the old setup. See `opencode.jsonc` and ADR-001 §14 for the current state.
+> pattern describes the old setup. See `opencode.jsonc` and ADR-0001 §14 for the current state.
 
 > ⚠️ Go's model roster, pricing tiers and limits change as OpenCode negotiates provider deals. The docs page carries a "limits may change" notice. **Re-verify the tier table (§6) before making it a default in a project config.**
 

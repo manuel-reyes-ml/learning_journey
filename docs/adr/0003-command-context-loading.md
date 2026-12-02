@@ -47,7 +47,7 @@ both reference that file, so the failure cascades.
 
 Observed alongside: the local `plan` agent produced fabricated repository findings on
 five of five runs when handed empty context, never once reporting that it had received
-nothing. See ADR-0004 (owed).
+nothing. See ADR-0008.
 
 ## Decision
 

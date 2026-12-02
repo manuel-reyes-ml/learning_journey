@@ -1,9 +1,10 @@
 # AGENTS.md — Project Rules (portable contract)
 
 > Standing instructions for every agent session in this repo.
-> Read natively by **Cursor**, **OpenCode**, and **Claude Code** — this is the single
-> source of the behavioural contract. Detail lives in `.cursor/rules/*.mdc`,
-> glob-scoped so it loads only when relevant.
+> Read natively by **Cursor** and **OpenCode**; **Claude Code** loads it through the
+> `@AGENTS.md` import in `CLAUDE.md`. This is the single source of the behavioural
+> contract. Detail lives in `.cursor/rules/*.mdc` (mirrored for Claude Code as generated
+> copies in `.claude/rules/`), glob-scoped so most rules load only when relevant.
 > **Commit this file to Git.**
 
 **Career-transition context:** roadmap **v10.0** · **Stage 1 — Internal AI Builder
@@ -41,9 +42,10 @@ pair-programmer, not an autocompleter.
   (Anthropic's workflow-vs-agent distinction is the canonical frame). Surface
   tradeoffs and alternatives.
 - Calibrate depth to **Stage 1 (Internal AI Builder)**: thorough on production
-  Python, SQL, pandas, LLM SDK patterns, Pydantic, evals, MCP, Streamlit, async
-  basics, and architecture communication (C4 + ADR); connect to the ERISA /
-  retirement-plan domain when relevant.
+  Python, SQL and dbt (Analytics Engineer is the first door — CORRECTION 54), Polars
+  (pandas at the retained boundaries), LLM SDK patterns, Pydantic, evals, MCP,
+  Streamlit, async basics, and architecture communication (C4 + ADR); connect to the
+  ERISA / retirement-plan domain when relevant.
 
 ---
 
@@ -58,13 +60,25 @@ emphasis, never quality.
   public functions.
 - Validate **all** external and LLM data through Pydantic. Never trust raw output.
 
-**Logging — structlog, not stdlib idiom**
-- **No `print()`** outside `scripts/`.
+**Logging — structlog, not stdlib idiom** (`observability.mdc`)
 - Use **`structlog` kwargs**: `log.info("records_loaded", path=str(p), rows=n)`.
 - **Never f-strings and never `%s`/`%d` interpolation of payload data in log
   calls.** The event name is a stable `snake_case` queryable key, not a sentence.
 - `configure_logging()` runs **once at the entrypoint**. Never `basicConfig()` or
   `structlog.configure()` inside a library module.
+- `redact_pii` is the **last processor before the renderer in every chain**; tracebacks
+  never carry locals (`show_locals=False`).
+- A run binds the full `uuid.uuid7().hex` as `run_id` with `bound_contextvars(...)`.
+
+**CLI output — Rich** (`cli-patterns.mdc`)
+- **Only the CLI layer prints or exits** (`cli.py`, a command's `main()`): no
+  `print()`, `console.print()` or `sys.exit()` in library code. The stdlib-only
+  generators in `scripts/build_*.py` are exempt.
+- **stdout carries the result only** — one bold-green `[succeeded] …` line, or `--json`
+  instead of it. Progress, warnings, errors, logs and the traceback go to **stderr**.
+- Errors use the uv shape (`error[code]:` → facts → `hint:`); the traceback prints only
+  with `--traceback`, scrubbed. Data strings are built with `Text`, never markup
+  f-strings, and every Rich print of data passes through `scrub()`.
 
 **Config & secrets**
 - All config through `settings` (`pydantic-settings`). No raw `os.environ`.
@@ -109,10 +123,15 @@ emphasis, never quality.
 - Eval is a **merge-blocking gate**, not an afterthought. Flag the failing test
   case by name.
 - Baseline thresholds: Answer Relevancy > 0.8 · Faithfulness > 0.85 ·
-  Hallucination < 0.15.
-- **Raised bar for AFC and Crucible:** Faithfulness > 0.9 · Hallucination < 0.10.
+  Hallucination rate < 0.15.
+- **Raised bar for AFC and Crucible:** Faithfulness > 0.9 · Hallucination rate < 0.10.
+- **DeepEval ≥ 4.3 scores Hallucination the other way:** `threshold` is a minimum
+  consistency score, so the gates are `threshold=0.85` / `0.90`. A suite still on
+  `threshold=0.15` is a misconfigured gate.
 - Judge routing is privacy-first: **local Ollama judge** for finance/proprietary
-  eval data; a cloud judge only for public data.
+  eval data. In a public, synthetic-only repo, follow the judge the project's scope
+  records (judge ≠ generator, or report a cross-judge κ). The judge is built
+  explicitly from `settings` — DeepEval has no `DEEPEVAL_MODEL` variable.
 - **Crucible's live execution path is gated by mandatory human sign-off plus a
   kill-switch regardless of eval scores.** Evals inform; they never authorize a
   live trade.
@@ -126,21 +145,49 @@ emphasis, never quality.
 
 ## Privacy & model routing
 
-- **Finance/proprietary code and data stay on local Ollama (`qwen3.5:9b`).**
-  Public research and heavy non-sensitive builds may use cloud.
+**Agent harnesses — who may read what** (CORRECTION 67 · ADR-0010). Both harnesses are
+cloud-only: local models were removed in Nov 2026 after they failed the planning-fitness
+test (CORRECTION 41 §7).
+
+| | Claude models (Claude Code) | OpenCode Go models (OpenCode) |
+|---|---|---|
+| Code — every repo, the projects' own code included | ✅ | ✅ |
+| Synthetic data | ✅ | ✅ |
+| Real participant data | ✅ **read-only**, with Daybright's approval | ❌ **never** |
+| Role | plans and reviews | executes the approved task brief |
+
+- **Real values never travel.** No real values in task briefs, plans, issues, commit
+  messages, PR text, fixtures, logs or any other file an OpenCode agent reads. Describe
+  shapes — field names, types, rules — never values or identifying counts; mask
+  identifiers (`***-**-1234`).
+- A real-data Claude session runs only with **model training off** in the Claude privacy
+  settings and the transcript-sharing paths disabled (`env` in `.claude/settings.json`).
+- No agent writes real data. Public repos stay synthetic-only (CORRECTION 41 §3): real
+  data in a public repo, or headed for Git, is a disclosure whoever reads it.
+- If a task would put real data in front of an OpenCode Go model, **stop and flag it**
+  rather than proceeding.
+
+**The projects' own code** keeps privacy-first routing (`ai-sdk-patterns.mdc`). This
+governs what the code does with data at run time, not which agents may read it: the code
+itself is not proprietary, so both harnesses read it.
+
+- Finance/proprietary data routes to **local Ollama**. Public research and heavy
+  non-sensitive builds may use cloud.
 - **Anthropic SDK is the primary cloud provider.** OpenRouter (DeepSeek / MiniMax)
   for bulk agentic work. Provider is selected via `settings.ai_provider` — never
   hardcoded, and the safe fallback is local.
 - **Free / training-eligible tiers (e.g. the free Gemini tier) are never used for
   sensitive project data.**
-- If a task touches proprietary data and an agent is pointed at a cloud model,
-  **stop and flag it** rather than proceeding.
 
 ## Repo map
 
 - `src/` — production code (written block-by-block with me; never bulk-generated).
-- `src/observability/` — `configure_logging()` + redaction processor.
+- `src/cli.py` + `src/errors.py` — the only code that prints or exits; `ExitCode`,
+  `AppError`.
+- `src/observability/` — `logging_setup.py` (`configure_logging()`) + `redaction.py`
+  (`scrub()`, `redact_pii`).
 - `src/config/settings.py` — the only place the environment is read.
+- `runs/<run_id>/` — run manifests and the results a published number is quoted from.
 - `experiments/` — the explicit exception: complete reference notebooks for study.
 - `tests/` — `pytest` + `tests/test_eval.py` (DeepEval) + `eval_dataset.json`.
 - `docs/adr/` — architecture decision records. `architecture.dsl` — C4 model.
@@ -152,16 +199,17 @@ emphasis, never quality.
 
 - [ ] `from __future__ import annotations` at top of every module
 - [ ] All functions typed (PEP 604 `X | None`); public functions have NumPy docstrings
-- [ ] No `print()` outside `scripts/`
+- [ ] No `print()` / `console.print()` / `sys.exit()` outside the CLI layer
+- [ ] CLI: result on stdout (one `[succeeded]` line or `--json`); everything else on stderr
 - [ ] Log calls use structlog kwargs — no f-strings, no `%`-interpolation of payload
 - [ ] Event names are stable `snake_case` identifiers, not sentences
 - [ ] `configure_logging()` called once at the entrypoint only
-- [ ] Long-running work binds `run_id` via contextvars, cleared at start
+- [ ] Runs bind the full `uuid7().hex` `run_id` via `bound_contextvars` (workers: clear, then bind)
 - [ ] Retries use `stamina` with capped attempts + total time, transient errors only
 - [ ] All config through `settings`; every credential `SecretStr`
-- [ ] No secrets, PII, or real participant data in code, logs, tests, or fixtures
+- [ ] No secrets, PII, or real participant data in code, logs, tests, fixtures, task briefs or plans
 - [ ] Pydantic validates all external data; AI responses never trusted raw
-- [ ] `uv.lock` committed and in sync with `pyproject.toml`
+- [ ] `uv.lock` committed and in sync with `pyproject.toml` (`uv lock --check`)
 - [ ] ADR written for any decision with a rejected alternative
 - [ ] `make test` · `make format` · `make lint` all clean
 - [ ] `make docker-build` succeeds
@@ -171,8 +219,8 @@ emphasis, never quality.
 
 Stop and ask when: a change isn't additive, a file outside the agreed scope needs
 editing, a secret or PII appears, an eval threshold would regress, a destructive
-edit lacks a capability audit, proprietary data would reach a cloud model, or
-you're unsure why a line is needed.
+edit lacks a capability audit, real data would reach an OpenCode Go model or a file it
+reads, or you're unsure why a line is needed.
 
 ---
 
@@ -180,12 +228,19 @@ you're unsure why a line is needed.
 
 | File | Loads when editing |
 |---|---|
-| `python-core.mdc` | any `.py` — style, types, docstrings, pandas, errors, async |
-| `observability.mdc` | logging / settings / retry paths |
-| `testing-and-eval.mdc` | `tests/**`, `eval_dataset.json` |
-| `project-scaffold.mdc` | `pyproject.toml`, `Dockerfile`, `Makefile`, `.github/**` |
-| `architecture-docs.mdc` | `docs/adr/**`, `*.dsl`, `README.md` |
-| `ai-sdk-patterns.mdc` | `src/ai/**` |
+| `python-core.mdc` | any `.py` — style, types, docstrings, Polars/pandas, errors, async |
+| `observability.mdc` | logging / redaction / settings / retry paths |
+| `cli-patterns.mdc` | `cli.py`, `errors.py`, `__main__.py`, `scripts/`, `commands/` |
+| `provenance.mdc` | manifests, caches, event logs, intake, `runs/`, `reports/` |
+| `testing-and-eval.mdc` | `tests/**`, `conftest.py`, `eval_dataset.json` |
+| `dbt-sql.mdc` | `*.sql`, `dbt_project.yml`, dbt `models/` / `macros/` / `snapshots/` |
+| `project-scaffold.mdc` | **always** (`alwaysApply`) — `pyproject.toml`, `Dockerfile`, `Makefile`, CI |
+| `architecture-docs.mdc` | **always** (`alwaysApply`) — `docs/adr/**`, `*.dsl`, `README.md` |
+| `ai-sdk-patterns.mdc` | `src/ai/**`, providers, guardrails, schemas, agents |
 | `streamlit-patterns.mdc` | `app/**`, `pages/**` |
-| `git-workflow.mdc` | `.github/**`, `CHANGELOG.md` |
+| `git-workflow.mdc` | **always** (`alwaysApply`) — `.github/**`, `CHANGELOG.md` |
 | `learning-mode.mdc` | agent-requested (teaching depth, stage calibration) |
+
+OpenCode has no glob loading: it loads `python-core`, `observability` and
+`project-scaffold` in every session (`instructions` in `opencode.jsonc`) and inlines the
+rest into the agents that need them (`scripts/build_opencode_agents.py`).

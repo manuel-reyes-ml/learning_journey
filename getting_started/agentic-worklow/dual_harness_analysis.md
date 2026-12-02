@@ -7,7 +7,7 @@
 **Date:** August 30, 2026
 **Replaces:** `cursor_workflow.md` v1.0 (April 06, 2026)
 **Applies to:** All flagship and supporting portfolio projects — PolicyPulse, DataVault / 1099 Data Platform, Crucible, PostCheck, FormSense, AFC
-**Aligned with:** Roadmap v10.0 — CORRECTIONS 39, 40, 41; ADR-001 §5a; `python-core.md`, `git-workflow.md`, `architecture-docs.md`
+**Aligned with:** Roadmap v10.0 — CORRECTIONS 39, 40, 41; ADR-0001 §5a; `python-core.md`, `git-workflow.md`, `architecture-docs.md`
 
 > ⚠️ **GOVERNANCE STATUS — READ FIRST.**
 > This document describes a topology that **supersedes CORRECTION 39 §1 and §9**. The
@@ -470,7 +470,7 @@ them), and the session lists every tool call it made.
 **Why the subagents know their job:** OpenCode 2.x does not expand `{file:...}` in agent
 files, so each `.opencode/agents/*.md` body is **generated** from the shared prompt, its
 Cursor rules and an optional `.opencode-delta.md` (`make opencode-agents`). The
-frontmatter stays hand-edited. See §7 and ADR-001 §14 row 8.
+frontmatter stays hand-edited. See §7 and ADR-0001 §14 row 8.
 
 ---
 
@@ -588,7 +588,7 @@ repo-root/
 │                                      #   Claude Code CANNOT see AGENTS.md without it.
 │                                      #   Inline rule prose here = one-source broken;
 │                                      #   docs-sync flags it ⚠️ Stale. See §7.1
-├── opencode.jsonc                     # canonical location = repo root (ADR-001 §5a)
+├── opencode.jsonc                     # canonical location = repo root (ADR-0001 §5a)
 │
 ├── .claude/                           # Claude Code — PLAN + REVIEW, read-only
 │   ├── settings.json                  # permission policy (§1.3) — COMMITTED
@@ -1058,7 +1058,7 @@ agent in the same context.** That is the single change this document exists to m
 **Document status:** v2.0 — proposal of record, pending CORRECTION 42
 **Date:** August 30, 2026
 **Replaces:** `cursor_workflow.md` v1.0 (April 06, 2026)
-**Aligned with:** Roadmap v10.0 (CORRECTIONS 39, 40, 41) · ADR-001 §5a · `AGENTS.md`
+**Aligned with:** Roadmap v10.0 (CORRECTIONS 39, 40, 41) · ADR-0001 §5a · `AGENTS.md`
 **Blocking before ratification:** §11 Q1–Q6 answered by observation · §12 path audit ·
 CORRECTION 42 written and signed off
 **Not executed here:** scope-document propagation · `.cursor/` removal · the two renames
