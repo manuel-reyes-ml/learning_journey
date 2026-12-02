@@ -5,6 +5,7 @@ Read-only, can fetch docs and the web. Use to find better or newer approaches.
 tools: Read, Grep, Glob, Bash, WebFetch, WebSearch
 disallowedTools: Edit, Write, NotebookEdit
 model: opus
+effort: xhigh
 permissionMode: plan
 ---
 <!-- GENERATED FILE — DO NOT EDIT.
