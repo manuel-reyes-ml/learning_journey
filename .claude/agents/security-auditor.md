@@ -109,10 +109,11 @@ Check for:
   timestamp, so two runs in the same millisecond share an id.
 
 **Provider routing**
-- Provider must come from `settings.ai_provider`, never hardcoded, and the
-  **fallback must be local, not cloud** — and stay within the same privacy tier. This
-  is a rule about the *code you are auditing*; it holds even though no agent harness
-  here has a local path any more.
+- Provider must come from `settings.ai_provider`, never hardcoded. Real data
+  (`settings.data_class="real"`) may reach only the **Claude API** or **Azure OpenAI**
+  (CORRECTION 68): flag 🔴 any other provider, judge or fallback on that path, and a
+  real-data path that falls back outside those two instead of failing closed. This is a
+  rule about the *code you are auditing*; the agents' own rule is ADR-0010.
 - Free / training-eligible tiers used with any project data.
 - Sensitive values in URLs or query strings.
 

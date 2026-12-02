@@ -9,7 +9,9 @@ assignees: ""
 <!--
  Fill the CORE (always). Tick the packs this work touches under "Packs in scope",
  then expand + fill ONLY those packs at the bottom and delete the rest.
- The packs you tick here should match the ones in the Cursor task brief and the PR.
+ The packs you tick here should match the ones in the task brief and the PR.
+ /task-brief reads this body, not the comment thread: record final decisions here.
+ DATA BOUNDARY (CORRECTION 67): agents read this Issue — shapes only, never real values.
  Standards source: AGENTS.md + .cursor/rules/. Roadmap v10.0.
 -->
 
@@ -63,8 +65,10 @@ assignees: ""
 - [ ] `uv run python -c "import <package>"` passes
 - [ ] Notebook cell(s) run clean
 - [ ] `uv run ruff check src/ tests/` · `uv run mypy src/` clean
-- [ ] `uv run pytest -q` green
+- [ ] `uv run pytest -q --cov=src --cov-fail-under=80` green
 - [ ] `uv run deepeval test run tests/test_eval.py` passes *(if the project has eval gates)*
+- [ ] `uv run dbt build` passes *(if the project has dbt models)*
+- [ ] `uv run pre-commit run --all-files` clean (gitleaks · lock · harness drift)
 
 **Data quality (if data touched)**
 - [ ] No duplicate keys where uniqueness required
@@ -84,9 +88,10 @@ assignees: ""
 ---
 ## 🔐 Data & Security
 - [ ] Plan uses synthetic data only — no real client data
+- [ ] No real values in this Issue, the task brief or the PR — agents read all three (CORRECTION 67)
 - [ ] No secrets committed; credentials typed `SecretStr`
 - [ ] Config through `settings` (pydantic-settings), not raw `os.environ`
-- [ ] Proprietary data stays on local Ollama; provider fallback is local, never cloud
+- [ ] Runtime routing: real data reaches only the Claude API or Azure OpenAI and fails closed (CORRECTION 68)
 ---
 ## 📎 Definition of Done (PR checklist)
 - [ ] Summary + rationale in PR
@@ -112,16 +117,21 @@ assignees: ""
 - **Lineage:** input source + version/hash; backfill range + rollback
 - **Data contract / freshness SLA:** if downstream consumers exist
 - **Export checks:** template header alignment; opens in Excel
+- **dbt** *(if models change)*: marts contract-enforced, grain stated + tested, unit tests on new
+  logic, sources with freshness (`dbt-sql.mdc`)
 </details>
 
 <details>
 <summary><b>🟩 ML PACK</b></summary>
 
 <!-- Under v10.0, ML is a compressed literacy module inside Stage 3, not a career stage.
-     Sequence: Prompt → RAG → Fine-tune → Distill. -->
+     Sequence: Prompt → RAG → Fine-tune → Distill. AFC's S1 meta-labeling classifier is the
+     scoped exception (CORRECTION 47). -->
 
 - **Model + intended use / out-of-scope:** (model card to be added/updated)
 - **Baseline to beat:** metric + current baseline value + target threshold
+- **Gates (AFC / Crucible):** no look-ahead · purged walk-forward + embargo · train-only calibration;
+  ships only if it beats the best rule, otherwise published as REJECTED
 - **Dataset version + split plan:** train/val/test; leakage guard
 - **Experiment tracking:** MLflow run planned; seed + run count
 - **Serving/monitoring impact:** latency, drift signals to watch
@@ -130,15 +140,20 @@ assignees: ""
 <details>
 <summary><b>🟪 LLM / RAG PACK</b></summary>
 
-- **Eval gates (blocking):** answer relevancy > 0.80 · faithfulness > 0.85 · hallucination < 0.15.
-  **Raised bar for AFC and Crucible: faithfulness ≥ 0.90, hallucination < 0.10.**
-- **Labeled set:** 30+ cases incl. edge, out-of-scope, adversarial, PII-probing
-- **Judge routing:** local Ollama for finance/proprietary eval data; cloud only on public data
+- **Eval gates (blocking):** answer relevancy > 0.80 · faithfulness > 0.85 · hallucination rate < 0.15
+  (DeepEval ≥ 4.3: `threshold=0.85`). **Raised bar for AFC and Crucible: faithfulness > 0.90,
+  hallucination rate < 0.10 (`threshold=0.90`).** PostCheck uses classification gates instead.
+- **Labeled set:** 30+ cases (AFC ≥ 60, PostCheck 200), each with a stable `id` and a `category`:
+  happy_path · edge · out_of_scope · pii_probe · prompt_injection
+- **Judge:** built from `settings`; provider ≠ the generator's (or a κ); the Claude API or Azure
+  OpenAI for real/proprietary eval data, otherwise the judge the scope records
 - **Prompt / retrieval changes:** prompt version; chunking / top-k / embedding model
 - **Store:** ChromaDB / Neo4j; index rebuild needed?
+- **Threat model:** OWASP Top 10 for LLM Applications (2026) + Agentic Top 10 ADR, if RAG, tools or
+  autonomy change
 - **Cost & latency budget:** tokens/call, est. $/run, p95 target — feeds README **② Cost**
-- **Routing & guardrails:** privacy-first (finance → local Ollama; Anthropic SDK as primary cloud);
-  fallback is local; PII + injection surface; response-side scan before display
+- **Routing & guardrails:** real data → Claude API or Azure OpenAI only (`settings.data_class`),
+  fails closed; Anthropic SDK primary; PII + injection surface; response-side scan before display
 </details>
 
 <details>

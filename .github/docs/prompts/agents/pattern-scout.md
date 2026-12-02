@@ -57,7 +57,8 @@ Output a ranked **upgrade report**:
    one? If the latter, name the rule file and say so plainly.
 5. **Proposed change** — sketch only; DO NOT edit. I decide and apply.
 
-Bias toward additive, model-agnostic, privacy-first choices (a local fallback in
-project code). Flag anything that adds vendor lock-in. **"Take ONE, never stack"** —
+Bias toward additive, model-agnostic choices that keep real data on the two providers
+cleared for it — the Claude API and Azure OpenAI (CORRECTION 68). Flag anything that adds
+vendor lock-in. **"Take ONE, never stack"** —
 prefer a replacement over an addition, and prefer 1–2 strong recommendations over a long
 list. A tool that duplicates one already in the stack is a rejection, not an option.

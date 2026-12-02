@@ -85,8 +85,9 @@ Procedure:
    never assume one:
    - 🔴 no explicit judge (DeepEval's default is in use) or a `DEEPEVAL_MODEL`
      variable, which DeepEval does not read;
-   - 🔴 a cloud judge on non-synthetic or proprietary eval data — that data needs a
-     **local Ollama** judge;
+   - 🔴 a judge other than the **Claude API** or **Azure OpenAI** on real or
+     proprietary eval data — only those two are cleared for real data (CORRECTION 68);
+     the judge should be the one that did not generate;
    - in a public, synthetic-only repo, follow the project's recorded judge (AFC scope
      §6.7 records a paid-tier Gemini judge). If the rule and the scope disagree, say
      so; don't pick one silently;
@@ -100,9 +101,9 @@ Procedure:
 5. Check the gate is real, not cosmetic: the eval step must be **merge-blocking** in
    CI. If `tests/test_eval.py` exists but no CI job runs it, report that as a 🔴
    finding — an ungated eval is an assertion, not a gate. A CI job that cannot reach
-   its judge (a local Ollama judge on a GitHub-hosted runner) is not a gate either:
-   the LLM-judged gate then runs via `make eval` before the PR, and the README must
-   say which.
+   its judge (no judge key in the CI secrets) is not a gate either: the LLM-judged gate
+   then runs via `make eval` before the PR, and the README must say which. A CI job
+   that evaluates real data is 🔴 — real-data evals never run in CI.
 6. Check the dataset: ≥ 30 cases (AFC ≥ 60 bases, PostCheck 200), a stable `id` and a
    `category` on every case, adversarial and PII-probing inputs present.
 7. Check provenance: a score quoted in a README must come from

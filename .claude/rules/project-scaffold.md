@@ -690,9 +690,9 @@ jobs:
 - Cache uv, not pip.
 - Harness drift (`make harness-check`) runs through the pre-commit step — no separate job.
 - The eval job is a gate, not a report. See `testing-and-eval.mdc`.
-- **No local Ollama judge on a GitHub-hosted runner** (no model server there): a local-judge
-  gate runs via `make eval` / a self-hosted runner, and the README says so.
-  See `testing-and-eval.mdc`.
+- **The LLM-judged gate runs in CI on synthetic data only**, the judge key a repository
+  secret; real-data evals never run in CI. Without the key in CI, the gate runs via
+  `make eval` and the README says so. See `testing-and-eval.mdc`.
 - **Proposed:** `zizmor` (workflow security audit) as a Tier A pre-commit hook, so CI
   inherits it (CORRECTION 21's hooks-⊂-CI rule).
 - **Python 3.15** shipped 9 Oct 2026. The floor stays 3.14 (C28). Add a non-blocking 3.15

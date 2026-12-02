@@ -620,12 +620,15 @@ def sample_frame() -> pl.DataFrame:
   - *Generation:* Hallucination, **GEval** (custom natural-language criteria — e.g. FormSense
     schema/field adherence)
   - *Agentic:* **Task Completion**, **Tool Correctness** (deterministic) — for AFC & Crucible
-- **Judge routing (privacy-first):** DeepEval's LLM-as-judge runs on **local Ollama at $0** —
-  use a local judge for finance/proprietary eval data; a cloud judge only for public data.
-  In a public, synthetic-only repo the repository boundary is the control (CORRECTION 41
-  §3), so a project's scope may record a cloud judge. AFC does (§6.7, D-8): the analyst is
-  Claude and the judge is Gemini. Follow the scope. When the rule and a scope disagree,
-  say so; don't pick one silently.
+- **Judge routing follows the data (CORRECTION 68 · ADR-0012):** real or proprietary eval
+  data is judged only by a provider cleared for real data — the Claude API or Azure OpenAI —
+  and by the one that did not generate: Claude generates, Azure OpenAI judges (or the
+  reverse). In a public,
+  synthetic-only repo the repository boundary is the control (CORRECTION 41 §3), so a
+  project's scope may record another provider's judge. AFC does (§6.7, D-8): the analyst is
+  Claude and the judge is Gemini. Follow the scope. When the rule and a scope disagree, say
+  so; don't pick one silently. The $0 local judge is gone: cache judge calls by content
+  hash, run a stratified subset per PR and the full set nightly.
 - **Judge ≠ generator.** No model judges its own provider's output without a cross-judge
   check (self-preference bias). Re-judge a ≥ 20% subset with a second provider and report
   agreement (Cohen's κ) — AFC §6.7 makes this the standard.
@@ -732,9 +735,9 @@ runs/<run_id>/
 
 ```python
 # tests/conftest.py — the judge is built ONCE, from settings, and handed to every metric.
-# OllamaModel needs the `ollama` client package: `uv add --dev ollama` (verified, 4.3.4).
+# Settings has already refused a judge outside the Claude API / Azure OpenAI for real data.
 import pytest
-from deepeval.models import AnthropicModel, DeepEvalBaseLLM, GeminiModel, OllamaModel
+from deepeval.models import AnthropicModel, AzureOpenAIModel, DeepEvalBaseLLM, GeminiModel
 
 from src.config.settings import settings
 
@@ -742,9 +745,8 @@ from src.config.settings import settings
 @pytest.fixture(scope="session")
 def judge() -> DeepEvalBaseLLM:
     """Explicit judge. Never rely on DeepEval's default (it is not your provider)."""
+    assert settings.eval_judge_model, "APP_EVAL_JUDGE_MODEL is required for the eval suite"
     match settings.eval_judge_provider:
-        case "ollama":
-            return OllamaModel(model=settings.eval_judge_model, temperature=0)
         case "anthropic":
             key = settings.anthropic_api_key
             assert key is not None, (
@@ -755,6 +757,20 @@ def judge() -> DeepEvalBaseLLM:
             # passing it here would document a control that does not exist.
             return AnthropicModel(
                 model=settings.eval_judge_model,
+                api_key=key.get_secret_value(),
+            )
+        case "azure_openai":
+            key = settings.azure_openai_api_key
+            assert key is not None and settings.azure_openai_endpoint, (
+                "APP_AZURE_OPENAI_API_KEY and APP_AZURE_OPENAI_ENDPOINT required"
+            )
+            # Pass every argument: otherwise DeepEval falls back to its own AZURE_*
+            # variables (verified against deepeval 4.3.7).
+            return AzureOpenAIModel(
+                model=settings.eval_judge_model,
+                deployment_name=settings.eval_judge_deployment,
+                base_url=settings.azure_openai_endpoint,
+                api_version=settings.azure_openai_api_version,
                 api_key=key.get_secret_value(),
             )
         case "gemini":
@@ -934,14 +950,16 @@ and **source freshness**. They run in `dbt build` in CI. See `dbt-sql.mdc`.
 - The eval step is **merge-blocking**: a score regression fails the build, and the branch
   protection rule requires a passing CI run. This is what "eval-first with blocking gates"
   means in practice — not a report you read afterwards.
-- **A local Ollama judge cannot run on a GitHub-hosted runner.** If the judge policy is
-  local, the LLM-judged gate runs via `make eval` before the PR (or on a self-hosted
-  runner) and CI runs the deterministic gates. The README must say which.
+- **The LLM-judged gate runs in CI on synthetic data only**, with the judge's API key as a
+  repository secret and judge calls replayed from the cache where they can be. Real-data
+  evals never run in CI. If the key is not available to CI, the LLM-judged gate runs via
+  `make eval` before the PR and CI runs the deterministic gates. The README must say which.
 - Scratch results land in `logs/evaluation/`; the run a README number is quoted from is
   copied to `runs/<run_id>/eval_results.json` beside its manifest (logs are disposable,
   provenance is not)
-- README carries an evaluation-metrics table showing latest scores, under **① Production**
-  per the README structure in `architecture-docs.mdc`
+- README carries an evaluation-metrics table showing latest scores, in a 🧪 Evaluation
+  section **directly after ③ Architecture** per the README structure in `architecture-docs.mdc`
+  (① Production names the blocking gates and links to it)
 
 ---
 
@@ -958,7 +976,8 @@ and **source freshness**. They run in `dbt build` in CI. See `dbt-sql.mdc`.
       (DeepEval 4.3: 0.85 / 0.90 minimum consistency)
 - [ ] Judge built explicitly from `settings`; judge provider ≠ generator provider (or a
       cross-judge κ is reported)
-- [ ] Judge routing correct — local Ollama for finance/proprietary eval data
+- [ ] Judge routing correct — Claude API or Azure OpenAI judge for real/proprietary eval data,
+      not the generator's provider (CORRECTION 68); in a synthetic repo, the judge the scope records
 - [ ] PII-in-logs covered by the **end-to-end** sink test (console, JSON stderr, JSONL file), not only `capture_logs`
 - [ ] No `locals` in any logged traceback (asserted in the sink test)
 - [ ] CLI contract tests: exit codes, one green `[succeeded]` line on stdout, errors on stderr, traceback only with `--traceback` (scrubbed), `--json` parses, `LOG_FORMAT=json` is pure JSON
@@ -1129,9 +1148,9 @@ The same `sha256` helpers give three production patterns from the scopes:
 
 # dbt & SQL Standards (Analytics Engineering)
 
-> 🆕 **New rule file (Nov 2026 review) — PROPOSED, not yet approved.** It closes a gap:
-> Analytics Engineer is the first door (CORRECTION 54) and DataVault's dbt slice is the
-> soft job-search trigger, yet nothing in the rule set governs SQL or dbt. The conventions
+> ✅ **Accepted and deployed (December 2026).** Added in the November 2026 review to close a
+> gap: Analytics Engineer is the first door (CORRECTION 54) and DataVault's dbt slice is the
+> soft job-search trigger, yet nothing in the rule set governed SQL or dbt. The conventions
 > below are the ones `learning_journey/foundations/dbt/market_rehearsal` already uses,
 > written down so every project inherits them.
 >
@@ -1354,8 +1373,9 @@ Procedure:
    never assume one:
    - 🔴 no explicit judge (DeepEval's default is in use) or a `DEEPEVAL_MODEL`
      variable, which DeepEval does not read;
-   - 🔴 a cloud judge on non-synthetic or proprietary eval data — that data needs a
-     **local Ollama** judge;
+   - 🔴 a judge other than the **Claude API** or **Azure OpenAI** on real or
+     proprietary eval data — only those two are cleared for real data (CORRECTION 68);
+     the judge should be the one that did not generate;
    - in a public, synthetic-only repo, follow the project's recorded judge (AFC scope
      §6.7 records a paid-tier Gemini judge). If the rule and the scope disagree, say
      so; don't pick one silently;
@@ -1369,9 +1389,9 @@ Procedure:
 5. Check the gate is real, not cosmetic: the eval step must be **merge-blocking** in
    CI. If `tests/test_eval.py` exists but no CI job runs it, report that as a 🔴
    finding — an ungated eval is an assertion, not a gate. A CI job that cannot reach
-   its judge (a local Ollama judge on a GitHub-hosted runner) is not a gate either:
-   the LLM-judged gate then runs via `make eval` before the PR, and the README must
-   say which.
+   its judge (no judge key in the CI secrets) is not a gate either: the LLM-judged gate
+   then runs via `make eval` before the PR, and the README must say which. A CI job
+   that evaluates real data is 🔴 — real-data evals never run in CI.
 6. Check the dataset: ≥ 30 cases (AFC ≥ 60 bases, PostCheck 200), a stable `id` and a
    `category` on every case, adversarial and PII-probing inputs present.
 7. Check provenance: a score quoted in a README must come from

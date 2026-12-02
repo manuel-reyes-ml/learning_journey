@@ -42,7 +42,7 @@ Write a complete Issue following the template, including:
   fails on a stale lock (CORRECTION 65); if the `ISSUE TEMPLATE` block says `--frozen`,
   write `--locked` and flag the template line.
 - Data & security: synthetic data only, `SecretStr` credentials, config via `settings`,
-  privacy-first provider routing
+  real data to the Claude API or Azure OpenAI only (`settings.data_class`, CORRECTION 68)
 - Suggested labels — from the `APPROVED LABELS` block ONLY — one sentence each on why
 - Risks / impact
 

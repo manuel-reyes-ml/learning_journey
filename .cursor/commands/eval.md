@@ -20,7 +20,7 @@ Run the AI evaluation suite and report quality scores.
 
 4. For any metric below threshold, flag it with the specific failing test case and its score
 5. Report the judge model used. For finance/proprietary suites (AFC, Crucible) the judge must be
-   local Ollama ($0, private) — flag if a cloud judge ran on sensitive data
+   the Claude API or Azure OpenAI for real/proprietary eval data — flag any other judge on that data (CORRECTION 68)
 6. Report the labeled-set size; flag it if under 30 cases or missing adversarial / PII-probing inputs
 7. Active portfolio is DataVault, PolicyPulse, Crucible (leads) plus FormSense and AFC
    (supporting). ODI and StreamSmart are backlog — note them as outside the active set,

@@ -11,8 +11,8 @@ Usage: `/readme` (run from the repository you want a README for)
    - Run `ls docs/adr` and `ls architecture.dsl docs/diagrams` to see what architecture
      artifacts already exist
    - Run `git log --oneline -15` for recent work
-5. PRIVACY: this reads source code. For a finance/proprietary repo, use a local model
-   (Ollama) — do not send proprietary code to a cloud provider. Public portfolio repos are fine.
+5. PRIVACY: this reads source code, never data. Code may go to any approved model; real
+   data goes to Claude only (CORRECTION 67 — the agents' rule).
 6. Fill the template in its required order. The header and demo carry the 40-second scan;
    the first three **sections** are Production, Cost, Architecture:
    - One-line, finance-framed value prop (what it is + who for + why different)

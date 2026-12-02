@@ -2,15 +2,18 @@
 =====================================================================
  MODEL CARD  (copy to <repo>/docs/MODEL_CARD.md; link it from the README eval section)
  Include ONLY for projects that train / fine-tune a model:
-   • FormSense — Stage-3 fine-tuned extraction/classification model
+   • AFC       — S1 meta-labeling classifier over the trigger rules (CORRECTION 47)
    • Crucible  — prediction engine (calibrated base-rate / probability model)
- RAG-only, rules-only, or ETL projects don't need one (AFC, plain pipelines).
+   • FormSense — Stage-3 fine-tuned extraction/classification model
+ RAG-only, rules-only, or ETL projects don't need one.
  Structure follows the Mitchell et al. (2019) / Google "Model Cards" standard.
  Re-review and update this file on EVERY model change — a stale model card erodes trust.
  Never include real client data, SSNs/DOBs/account numbers, or secrets here.
  Under roadmap v10.0, ML is a compressed literacy module inside Stage 3, not a career
- stage. Adaptation sequence: Prompt → RAG → Fine-tune → Distill. A model card means a
- fine-tune was EARNED against a baseline — not that a model was reached for.
+ stage (AFC's S1 classifier is the scoped exception, CORRECTION 47). Adaptation sequence:
+ Prompt → RAG → Fine-tune → Distill. A model card means a model was EARNED against a
+ baseline — not that a model was reached for. A model that fails its gate still gets a
+ card, marked REJECTED: that is a valid, publishable result.
 =====================================================================
 -->
 
@@ -21,10 +24,11 @@
 
 ## 1. Model details
 - **Type / architecture:** <e.g. fine-tuned vision-language extractor · gradient-boosted classifier · calibrated logistic base-rate model>
-- **Base model / framework:** <e.g. local Ollama fine-tune · Anthropic SDK · scikit-learn · PyTorch>
+- **Base model / framework:** <e.g. scikit-learn · PyTorch · Anthropic SDK · a fine-tuned open-weights model (synthetic data only)>
 - **Version + git SHA:** <semver> · <commit>
-- **Training run:** <MLflow run id> · **seed(s):** <value> · **artifact size:** <MB>
-- **Where it runs:** <local / container / hosted> · **privacy tier:** <proprietary → local only | public → cloud permitted>
+- **Training run:** <MLflow run id> · **seed(s):** <value> · **artifact size:** <MB> ·
+  **manifest:** `runs/<run_id>/manifest.json`
+- **Where it runs:** <local / container / hosted> · **data class:** <real → Claude API or Azure OpenAI only | synthetic → any approved provider> (CORRECTION 68)
 - **License:** <model + any base-model license constraints>
 - **Decision record:** [`docs/adr/000N-…`](docs/adr/) — why this model, and what was rejected
 
@@ -49,13 +53,21 @@
 | <precision / recall / F1> | <on labeled complete/incomplete> | <gate> | <0.xx> |
 | <calibration (Brier / reliability)> | <predicted vs realized> | <gate> | <0.xx> |
 
-- **Baseline it must beat (earned-overlay):** <baseline + value>; ships only if it wins.
+- **Classifiers report** AUC-PR · Brier · calibration curve · precision@k · lift vs base rate;
+  accuracy only next to the class balance.
+- **Baseline it must beat (earned-overlay):** <baseline + value>; ships only if it wins
+  (AFC / Crucible: holdout lift vs the best rule, 95% CI excluding 0). Otherwise: **REJECTED**.
 - **Gate is blocking in CI** — a regression fails the build and the PR does not merge.
-- **Judge model** (if LLM-judged): <local Ollama — required for finance/proprietary eval data | cloud — public data only>
+- **Judge model** (if LLM-judged): <provider · model>, built from `settings`; provider ≠ the
+  generator's, or a κ is reported; the Claude API or Azure OpenAI for real/proprietary
+  eval data, otherwise the judge the scope records
 
 ## 5. Evaluation data
 - **Source:** <labeled hold-out set> · **size / split:** <train/val/test> · **snapshot version:** <hash/date>
 - [ ] **Leakage check done** (no target/temporal leakage across splits)
+- [ ] *(AFC / Crucible)* `test_no_lookahead` · `test_ml_purging` (purged walk-forward + embargo) ·
+      `test_calibration_train_only` pass in CI
+- [ ] Pre-registration committed before the sealed holdout was opened: <commit SHA>
 - [ ] Set includes edge cases, out-of-scope inputs, and adversarial / PII-probing cases
 - **Synthetic only** — no real client data.
 
@@ -77,7 +89,9 @@
 ## 9. Caveats & recommendations
 - <what you'd improve next; when to retrain; monitoring/drift signal to watch>
 - **Provenance:** every reported figure ties to a run manifest (`run_id` · git SHA ·
-  config/params hash · data-snapshot version · seeds)
+  config/params hash · data-snapshot version · seeds) in `runs/<run_id>/`. LLM components
+  replay from the content-addressed response cache (no `temperature` on Claude, API
+  2026-10-21), with the exact `response.model` recorded.
 - **Disclosure:** no absolute dollar amounts, participant/plan data, or client identifiers.
   *(Crucible: no P&L, returns, or account figures.)* Every figure clears the deposition test.
 - **Change log:** <date — what changed — new metric values>

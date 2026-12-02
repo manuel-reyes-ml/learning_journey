@@ -21,9 +21,9 @@ paths:
 
 # dbt & SQL Standards (Analytics Engineering)
 
-> 🆕 **New rule file (Nov 2026 review) — PROPOSED, not yet approved.** It closes a gap:
-> Analytics Engineer is the first door (CORRECTION 54) and DataVault's dbt slice is the
-> soft job-search trigger, yet nothing in the rule set governs SQL or dbt. The conventions
+> ✅ **Accepted and deployed (December 2026).** Added in the November 2026 review to close a
+> gap: Analytics Engineer is the first door (CORRECTION 54) and DataVault's dbt slice is the
+> soft job-search trigger, yet nothing in the rule set governed SQL or dbt. The conventions
 > below are the ones `learning_journey/foundations/dbt/market_rehearsal` already uses,
 > written down so every project inherits them.
 >

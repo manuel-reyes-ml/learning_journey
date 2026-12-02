@@ -264,15 +264,20 @@ the rest.** The packs ticked here must match the linked Issue and the task brief
 
 ### Issue Title Format
 ```
-[Type] Brief description of the problem or feature
+[<area>] <concise outcome>
 ```
+
+The bracket names the **area** the work touches; the **type** lives in the `type:` label,
+so the title never repeats it. Write the outcome, not the activity. This is the form
+`.github/ISSUE_TEMPLATE/task.md` and `/draft-issue` produce. (The PR title is different: a
+Conventional Commit, `type(scope): summary`, because it becomes the squash-merge commit.)
 
 **Examples:**
 ```
-[Bug] Application crashes when processing empty CSV
-[Feature] Add ability to export results to PDF
-[Refactor] Extract validation logic into separate module
-[Docs] Add ADR for the retrieval strategy decision
+[ingest] Reject an empty CSV with a clear error instead of crashing
+[export] Export reconciliation results to PDF
+[validation] Move the rule checks into their own module
+[docs] Record the retrieval-strategy decision as an ADR
 ```
 
 ### Essential Labels

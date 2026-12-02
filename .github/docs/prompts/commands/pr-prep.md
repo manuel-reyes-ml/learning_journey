@@ -14,32 +14,34 @@ reason from the rules files in place of the missing output.
 The `PR TEMPLATE` block defines the structure; follow it **exactly**, in its section
 order. The `APPROVED LABELS` block is the only permitted label source.
 
-- **Packs active** — tick only the packs this change touches; they must match the linked
-  Issue and the task brief. Cross-check against the `TASK BRIEF FOR THIS BRANCH` block
-  and flag any mismatch rather than guessing. Expand and fill only the ticked packs;
-  delete the rest.
-- **Objective** — problem solved + concrete deliverable
-- **Scope** — in scope / out of scope
-- **What changed** — files changed/added by area (from `CHANGE SUMMARY`), then the
-  high-level approach
-- **Architecture & decisions** — ADR added where an alternative was rejected (or state
-  why none was needed) · `architecture.dsl` updated if boundaries changed · diagrams
-  regenerated via `make diagrams` · README ① Production ② Cost ③ Architecture still
-  accurate. Read the `ADR / ARCHITECTURE CHANGES` block; if it is empty and the diff
-  contains a real rejected alternative, say so.
-- **Acceptance Criteria** — observable outcomes mirrored from the Issue
-- **Validation** — the uv-native commands from the template, with pasted results. The lock
-  check is `uv sync --locked` (or `uv lock --check`). If the `PR TEMPLATE` block shows
-  `uv sync --frozen` with "fails if uv.lock is stale", write `--locked` and flag the
-  template line: `--frozen` never checks staleness (CORRECTION 65)
-- **Reproducibility & environment** — `uv.lock` in sync, seeds, config; for a change that
-  produces a published number, the `run_id` / `runs/<run_id>/manifest.json` it came from
-  (leave `<TODO: run_id>` if the diff shows none)
-- **Security & data hygiene** — the template's checklist
-- **Risks / Edge Cases** — risk, edge cases covered, rollback
-- **Reviewer Notes** — the 2–3 things most likely to be wrong
-- **Linking** — `Closes #XX`, taken from the `COMMIT FOOTERS` block. If that block
-  reports no footer, leave `<TODO: link Issue>` and flag it.
+- **What and why** — first sentence says what the PR does, in the imperative; then the
+  problem and the context a future reader needs. **How:** 2–4 bullets by area, from the
+  `CHANGE SUMMARY` block. **Not in this PR:** what a reviewer might expect but is left out.
+  The link line carries `Closes #XX` from the `COMMIT FOOTERS` block (if it reports no
+  footer, leave `<TODO: link Issue>` and flag it) and the task brief path.
+- **Type of change** — tick one; tick **Breaking change** only with what breaks and the
+  migration. **Packs touched** must match the linked Issue and the task brief: cross-check
+  against the `TASK BRIEF FOR THIS BRANCH` block and flag any mismatch rather than
+  guessing. Expand and fill only the ticked packs; delete the rest.
+- **Acceptance criteria** — observable outcomes mirrored from the Issue; tick none you
+  can't show.
+- **How it was tested** — the uv-native commands from the template, with pasted results.
+  The lock check is `uv sync --locked` (or `uv lock --check`). If the `PR TEMPLATE` block
+  shows `uv sync --frozen` with "fails if uv.lock is stale", write `--locked` and flag the
+  template line: `--frozen` never checks staleness (CORRECTION 65). For a change that
+  produces a published number, name the `runs/<run_id>/` it came from (leave
+  `<TODO: run_id>` if the diff shows none).
+- **Impact and risk** — user/downstream-facing change (or `NONE`), dependency changes,
+  risk and rollback, edge cases, anything to do before or after merge.
+- **Decisions and docs** — ADR added where an alternative was rejected (or say why none
+  was needed) · `architecture.dsl` and `make diagrams` if boundaries changed · README
+  sections still accurate. Read the `ADR / ARCHITECTURE CHANGES` block; if it is empty and
+  the diff contains a real rejected alternative, say so.
+- **AI assistance** — the tools, agents and models from the task brief and the branch;
+  what they drafted versus what was written by hand. Leave the review box unticked: only
+  the human can tick it.
+- **Reviewer notes** — the 2–3 places most likely to be wrong.
+- **Merge checklist** — copy it as is, unticked; the human ticks it.
 
 Also provide:
 - A PR title in conventional-commits form: `type(scope): description`, imperative,

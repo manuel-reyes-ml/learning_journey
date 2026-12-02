@@ -81,8 +81,9 @@ def load_data(filepath: str) -> pl.DataFrame:
 def get_llm_client():
     """Create and cache the LLM client (singleton, shared across reruns).
 
-    Provider comes from settings.ai_provider — privacy-first, local Ollama by
-    default. Never construct a cloud client directly in a page.
+    Provider comes from settings.ai_provider — Claude by default; real data goes
+    to Claude or Azure OpenAI only (settings.data_class). Never construct a client
+    directly in a page.
     """
     from src.ai.provider import AIProvider
     return AIProvider()  # resolves provider from config; falls back to local

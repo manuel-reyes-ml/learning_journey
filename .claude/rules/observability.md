@@ -649,14 +649,17 @@ not at 2am inside a pipeline.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Docker's secrets mount. Only pass it when it exists — otherwise pydantic-settings warns
 # `directory "/run/secrets" does not exist` on every local start.
 _SECRETS_DIR = Path("/run/secrets")
+
+# The two providers cleared for real data (CORRECTION 68). Everything else: synthetic only.
+REAL_DATA_PROVIDERS: frozenset[str] = frozenset({"anthropic", "azure_openai"})
 
 
 class Settings(BaseSettings):
@@ -673,17 +676,45 @@ class Settings(BaseSettings):
     environment: str = "local"
     log_level: str = "INFO"
 
+    # Which providers may see this project's data (CORRECTION 68 · ADR-0012).
+    # "real" is the default, so the safe value needs no setting: the Claude API or
+    # Azure OpenAI only. Public synthetic repos set APP_DATA_CLASS=synthetic.
+    data_class: Literal["real", "synthetic"] = "real"
+
     # Literal, not str: a typo in the provider name fails at startup.
-    ai_provider: Literal["ollama", "anthropic", "openrouter", "azure_openai"] = "ollama"
+    ai_provider: Literal["anthropic", "azure_openai", "gemini", "openrouter"] = "anthropic"
     anthropic_api_key: SecretStr | None = None
+    azure_openai_api_key: SecretStr | None = None
+    azure_openai_endpoint: str | None = None  # https://<resource>.openai.azure.com
+    azure_openai_api_version: str | None = None
     max_retry_attempts: int = Field(default=3, ge=1, le=10)
     request_timeout_s: float = Field(default=30.0, gt=0)
 
     # Eval judge — read by tests/conftest.py, never by DeepEval's implicit defaults.
-    eval_judge_provider: Literal["ollama", "anthropic", "gemini", "azure_openai"] = (
-        "ollama"
-    )
-    eval_judge_model: str = "qwen3.5"
+    # Claude generates, Azure OpenAI judges: both are cleared for real data, and the
+    # judge is not the generator's provider (testing-and-eval.mdc § judge policy).
+    eval_judge_provider: Literal["anthropic", "azure_openai", "gemini"] = "azure_openai"
+    eval_judge_model: str | None = None  # model name; required by the judge fixture
+    eval_judge_deployment: str | None = None  # Azure deployment name
+
+    @model_validator(mode="after")
+    def _real_data_stays_on_cleared_providers(self) -> Self:
+        """Fail closed: real data reaches only the Claude API or Azure OpenAI."""
+        if self.data_class == "real":
+            not_cleared = [
+                name
+                for name, value in (
+                    ("ai_provider", self.ai_provider),
+                    ("eval_judge_provider", self.eval_judge_provider),
+                )
+                if value not in REAL_DATA_PROVIDERS
+            ]
+            if not_cleared:
+                raise ValueError(
+                    "data_class='real' allows the Claude API or Azure OpenAI only; "
+                    "not cleared for real data: " + ", ".join(not_cleared)
+                )
+        return self
 
 
 settings = Settings()
@@ -708,8 +739,8 @@ client = Anthropic(
 - Every credential is `SecretStr` — no exceptions
 - `extra="forbid"` catches typos **in the `.env` file and in constructor kwargs only**.
   Verified: a typo'd *real* environment variable (shell, CI, `docker run --env-file`) is
-  silently ignored, and an unrelated key in `.env` (e.g. `OLLAMA_HOST`) **crashes startup**.
-  So: `.env` holds `APP_*` keys only; tool settings (DeepEval, Ollama host) go in
+  silently ignored, and an unrelated key in `.env` (e.g. `DEEPEVAL_TELEMETRY_OPT_OUT`)
+  **crashes startup**. So: `.env` holds `APP_*` keys only; tool settings (DeepEval) go in
   `.env.local`, which DeepEval reads and `Settings` does not.
 - Required values have **no default** — fail fast beats booting misconfigured. Tests supply
   them in `conftest.py` (`pytest_configure`, before collection imports `src`), or build

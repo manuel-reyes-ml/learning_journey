@@ -39,13 +39,8 @@ Fill the template following its structure:
   - **③ Architecture** — Mermaid diagram, C4 Context (+ Container on the four flagships:
     DataVault, PolicyPulse, Crucible, PostCheck), `architecture.dsl` link, `docs/adr/` links
     with the rejected alternative named.
-- 3-step copy-paste quick start (`uv sync --locked`; **no** `requirements.txt`, **no** `pip install`).
-  If the repo has a `[project.scripts]` command, step 3 runs it and shows its real
-  green success line (`[succeeded] Loaded …`) — copy the format from the code, never invent output.
-  Mention `-v` / `--log-file logs/<cmd>.jsonl` and `LOG_FORMAT=json` only if the code has them.
-  If the `README TEMPLATE` block says `uv sync --frozen` "fails if the lock is stale", that
-  is wrong (CORRECTION 65): write `--locked` and flag the template line.
-- Evaluation table with thresholds/gates: answer relevancy > 0.80, faithfulness > 0.85,
+- 🧪 Evaluation section **directly after ③**, with the table of thresholds/gates: answer
+  relevancy > 0.80, faithfulness > 0.85,
   hallucination **rate** < 0.15. **Raised bar (faithfulness > 0.90 / hallucination rate
   < 0.10) applies only to AFC and Crucible.** On DeepEval ≥ 4.3 the hallucination metric
   scores *consistency*, so a suite threshold of 0.85 is the < 0.15 gate. Report the gate in
@@ -53,6 +48,12 @@ Fill the template following its structure:
   (false-NIGO rate, false-CRITICAL rate vs flattened baseline, format conformance,
   per-substrate parity), not RAG scores. Note the judge model and the labeled-set size.
   Include this table only if the `EVAL SUITE PRESENT?` block found a suite.
+- 3-step copy-paste quick start (`uv sync --locked`; **no** `requirements.txt`, **no** `pip install`).
+  If the repo has a `[project.scripts]` command, step 3 runs it and shows its real
+  green success line (`[succeeded] Loaded …`) — copy the format from the code, never invent output.
+  Mention `-v` / `--log-file logs/<cmd>.jsonl` and `LOG_FORMAT=json` only if the code has them.
+  If the `README TEMPLATE` block says `uv sync --frozen` "fails if the lock is stale", that
+  is wrong (CORRECTION 65): write `--locked` and flag the template line.
 - "Data quality & reliability" line ONLY if this is a pipeline/DE repo
 - LLM/RAG and Agentic `<details>` sections ONLY if the code actually uses them
 - "What I Learned" — 3–5 honest bullets (the finance-to-tech narrative hook)

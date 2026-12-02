@@ -52,10 +52,11 @@ Rules:
 - Report the judge model the suite configures, read from the `EVAL SUITE SOURCE` block.
   Flag it if the suite builds no judge explicitly, which means DeepEval's default is in
   use, or if it sets `DEEPEVAL_MODEL` (DeepEval doesn't read that variable).
-- Judge policy: proprietary or real data needs a **local Ollama** judge. In a public,
-  synthetic-only repo, follow the project's recorded policy (AFC scope §6.7 records a
-  Gemini judge). Flag a cloud judge on non-synthetic data, and flag a **judge from the
-  same provider as the generator** unless a cross-judge agreement (κ) is reported.
+- Judge policy: proprietary or real data is judged only by the **Claude API** or **Azure
+  OpenAI** (CORRECTION 68). In a public, synthetic-only repo, follow the project's recorded
+  policy (AFC scope §6.7 records a Gemini judge). Flag any other judge on non-synthetic
+  data, and flag a **judge from the same provider as the generator** unless a cross-judge
+  agreement (κ) is reported.
 - Tool Correctness is deterministic (no judge); Task Completion & GEval use the LLM judge.
 - A Claude judge built with `temperature=` documents a control that no longer exists (API
   2026-10-21 removed sampling parameters; DeepEval drops it for current Claude models).
@@ -66,8 +67,9 @@ Rules:
 - Report the labeled-set size; flag it if under 30 cases (or under the scope's own floor —
   AFC ≥ 60 bases, PostCheck 200) or missing adversarial / PII-probing inputs.
 - The `CI EVAL GATE WIRED?` block tells you whether this is a gate or an assertion.
-  Report `NO CI EVAL JOB FOUND` as blocking. A CI job that cannot reach its judge (a local
-  Ollama judge on a GitHub-hosted runner) is not a gate either. Say so.
+  Report `NO CI EVAL JOB FOUND` as blocking. A CI job that cannot reach its judge (no judge
+  key in the CI secrets) is not a gate either, and a CI job that evaluates real data is a
+  🔴 finding. Say so.
 - Active portfolio is four flagships — DataVault, PolicyPulse, Crucible, PostCheck — plus
   FormSense and AFC (supporting). **ODI and StreamSmart are backlog** — note them as
   outside the active set, not as portfolio gates.

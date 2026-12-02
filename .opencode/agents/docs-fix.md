@@ -282,8 +282,9 @@ contracts and tests · the decisions and their rejected alternatives.
 > ❌ **Not** diagrams presented without the decision behind them. The ADR is what turns
 > a diagram into evidence of judgement.
 
-**Then, in order:** evaluation-metrics table · 15–30s demo GIF · "What I Learned" ·
-Conventional Commit history.
+**Then, in order:** the 🧪 Evaluation section with the metrics table, **directly after ③** ·
+quick start · "What I Learned" · Conventional Commit history. The 15–30s demo GIF sits in the
+header, above the fold, where the 40-second scan needs it.
 
 ---
 
@@ -613,15 +614,20 @@ the rest.** The packs ticked here must match the linked Issue and the task brief
 
 ### Issue Title Format
 ```
-[Type] Brief description of the problem or feature
+[<area>] <concise outcome>
 ```
+
+The bracket names the **area** the work touches; the **type** lives in the `type:` label,
+so the title never repeats it. Write the outcome, not the activity. This is the form
+`.github/ISSUE_TEMPLATE/task.md` and `/draft-issue` produce. (The PR title is different: a
+Conventional Commit, `type(scope): summary`, because it becomes the squash-merge commit.)
 
 **Examples:**
 ```
-[Bug] Application crashes when processing empty CSV
-[Feature] Add ability to export results to PDF
-[Refactor] Extract validation logic into separate module
-[Docs] Add ADR for the retrieval strategy decision
+[ingest] Reject an empty CSV with a clear error instead of crashing
+[export] Export reconciliation results to PDF
+[validation] Move the rule checks into their own module
+[docs] Record the retrieval-strategy decision as an ADR
 ```
 
 ### Essential Labels

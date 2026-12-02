@@ -683,14 +683,17 @@ not at 2am inside a pipeline.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Docker's secrets mount. Only pass it when it exists — otherwise pydantic-settings warns
 # `directory "/run/secrets" does not exist` on every local start.
 _SECRETS_DIR = Path("/run/secrets")
+
+# The two providers cleared for real data (CORRECTION 68). Everything else: synthetic only.
+REAL_DATA_PROVIDERS: frozenset[str] = frozenset({"anthropic", "azure_openai"})
 
 
 class Settings(BaseSettings):
@@ -707,17 +710,45 @@ class Settings(BaseSettings):
     environment: str = "local"
     log_level: str = "INFO"
 
+    # Which providers may see this project's data (CORRECTION 68 · ADR-0012).
+    # "real" is the default, so the safe value needs no setting: the Claude API or
+    # Azure OpenAI only. Public synthetic repos set APP_DATA_CLASS=synthetic.
+    data_class: Literal["real", "synthetic"] = "real"
+
     # Literal, not str: a typo in the provider name fails at startup.
-    ai_provider: Literal["ollama", "anthropic", "openrouter", "azure_openai"] = "ollama"
+    ai_provider: Literal["anthropic", "azure_openai", "gemini", "openrouter"] = "anthropic"
     anthropic_api_key: SecretStr | None = None
+    azure_openai_api_key: SecretStr | None = None
+    azure_openai_endpoint: str | None = None  # https://<resource>.openai.azure.com
+    azure_openai_api_version: str | None = None
     max_retry_attempts: int = Field(default=3, ge=1, le=10)
     request_timeout_s: float = Field(default=30.0, gt=0)
 
     # Eval judge — read by tests/conftest.py, never by DeepEval's implicit defaults.
-    eval_judge_provider: Literal["ollama", "anthropic", "gemini", "azure_openai"] = (
-        "ollama"
-    )
-    eval_judge_model: str = "qwen3.5"
+    # Claude generates, Azure OpenAI judges: both are cleared for real data, and the
+    # judge is not the generator's provider (testing-and-eval.mdc § judge policy).
+    eval_judge_provider: Literal["anthropic", "azure_openai", "gemini"] = "azure_openai"
+    eval_judge_model: str | None = None  # model name; required by the judge fixture
+    eval_judge_deployment: str | None = None  # Azure deployment name
+
+    @model_validator(mode="after")
+    def _real_data_stays_on_cleared_providers(self) -> Self:
+        """Fail closed: real data reaches only the Claude API or Azure OpenAI."""
+        if self.data_class == "real":
+            not_cleared = [
+                name
+                for name, value in (
+                    ("ai_provider", self.ai_provider),
+                    ("eval_judge_provider", self.eval_judge_provider),
+                )
+                if value not in REAL_DATA_PROVIDERS
+            ]
+            if not_cleared:
+                raise ValueError(
+                    "data_class='real' allows the Claude API or Azure OpenAI only; "
+                    "not cleared for real data: " + ", ".join(not_cleared)
+                )
+        return self
 
 
 settings = Settings()
@@ -742,8 +773,8 @@ client = Anthropic(
 - Every credential is `SecretStr` — no exceptions
 - `extra="forbid"` catches typos **in the `.env` file and in constructor kwargs only**.
   Verified: a typo'd *real* environment variable (shell, CI, `docker run --env-file`) is
-  silently ignored, and an unrelated key in `.env` (e.g. `OLLAMA_HOST`) **crashes startup**.
-  So: `.env` holds `APP_*` keys only; tool settings (DeepEval, Ollama host) go in
+  silently ignored, and an unrelated key in `.env` (e.g. `DEEPEVAL_TELEMETRY_OPT_OUT`)
+  **crashes startup**. So: `.env` holds `APP_*` keys only; tool settings (DeepEval) go in
   `.env.local`, which DeepEval reads and `Settings` does not.
 - Required values have **no default** — fail fast beats booting misconfigured. Tests supply
   them in `conftest.py` (`pytest_configure`, before collection imports `src`), or build
@@ -791,13 +822,16 @@ src/ai/
 ```
 
 ### Core Principles
-1. **Privacy-first & provider-agnostic** — Finance/proprietary data runs on **local Ollama**
-   (`qwen3.5`) and never leaves the machine. **Anthropic SDK is the primary cloud provider**;
-   OpenRouter (DeepSeek/MiniMax) for bulk agentic work. Free/training-eligible tiers (e.g. the
-   free Gemini tier) are **never** used for sensitive data. Provider is swapped via config —
-   zero code changes. Project-recorded substrates extend this list, not replace it:
-   **Azure OpenAI via Microsoft Foundry** is PostCheck's third named substrate (ADR-009),
-   and AFC's cross-judge is the **paid** Gemini API (scope §6.7).
+1. **Two providers for real data, provider-agnostic otherwise** (CORRECTION 68 · ADR-0012) —
+   Real finance/proprietary/participant data goes only to the **Claude API** or **Azure
+   OpenAI via Microsoft Foundry**, both under terms that exclude training. **Anthropic SDK is
+   the primary provider**; OpenRouter (DeepSeek/MiniMax) for bulk agentic work on synthetic
+   data. Every other provider — Gemini, OpenRouter, the OpenCode Go models, any local model —
+   gets synthetic or public data only, and free/training-eligible tiers (e.g. the free Gemini
+   tier) are **never** used for project data. Provider is swapped via config — zero code
+   changes — and `settings.data_class` turns the boundary into a startup check.
+   Project-recorded choices extend this on synthetic data, not replace it: AFC's cross-judge
+   is the **paid** Gemini API (scope §6.7), and PostCheck names its substrates (ADR-009).
 2. **Structured outputs** — Every LLM response validated through Pydantic v2 models
 3. **Guardrails first** — Query validation before sending; response sanitization before displaying
 4. **Observability built-in** — Token usage, cost, latency logged per query from Day 1
@@ -892,7 +926,8 @@ class QueryResponse(LLMAnswer):
   returns `response.parsed_output` (GA; sent as `output_config.format`). Use nested models,
   not `dict` fields: a `dict` goes over as an object with empty `properties`, so the model
   can only answer `{}`.
-- **Ollama:** `format=LLMAnswer.model_json_schema()`, then `LLMAnswer.model_validate_json(...)`.
+- **Other providers** (Gemini, OpenAI-compatible APIs): pass the JSON schema the provider
+  accepts (`LLMAnswer.model_json_schema()`), then `LLMAnswer.model_validate_json(...)`.
 - **Either way, validate again at our boundary** (`model_validate*`). Native constrained
   decoding is a provider feature. Our Pydantic check is what keeps the layer
   provider-agnostic, and it's what the guardrail pipeline counts on.
@@ -979,14 +1014,14 @@ structlog.contextvars.bind_contextvars(query_id=query_id, provider=provider_name
 # Kwargs, not extra={} — see observability.mdc § Structured Logging.
 log.info(
     "ai_query_completed",
-    model_requested=model_name,       # from settings, e.g. "qwen3.5", "claude-sonnet-5-5"
+    model_requested=model_name,       # from settings, e.g. "claude-sonnet-5-5"
     model=response.model,             # the exact id that answered — record THIS (AFC)
     input_tokens=usage.input_tokens,
     output_tokens=usage.output_tokens,
     cache_read_tokens=usage.cache_read_input_tokens or 0,       # prompt-cache hits
     cache_write_tokens=usage.cache_creation_input_tokens or 0,  # cache writes (priced higher)
     latency_ms=elapsed_ms,
-    cost_usd=cost,                    # 0.0 for local Ollama; also charged to RunBudget
+    cost_usd=cost,                    # also charged to RunBudget
     guardrail_triggered=False,
 )
 ```
@@ -1063,8 +1098,8 @@ API key to the `Authorization` header.
 - **"Temperature 0" is not a reproducibility control for Claude any more.** Determinism
   comes from the **content-addressed response cache** + the run manifest
   (`provenance.mdc`): same inputs → same cache key → byte-identical replay.
-- Keep `temperature=0` only where the provider still accepts it (Ollama, Gemini, OpenAI
-  chat models). AFC's wording — "temperature 0 *where the provider supports it*" — is
+- Keep `temperature=0` only where the provider still accepts it (Gemini, OpenAI chat
+  models). AFC's wording — "temperature 0 *where the provider supports it*" — is
   exactly right; put the provider's sampling settings into the cache key.
 - Shape the output with the prompt and structured outputs (`output_config.format` /
   `messages.parse`), and use `output_config.effort` where a model supports it.
@@ -1207,14 +1242,18 @@ async def test_mcp_tool_is_read_only_and_returns_structured_content() -> None:
 class AIProvider:
     """Swap providers via config — zero code changes.
 
-    Default routing is privacy-first: sensitive/proprietary projects use local
-    Ollama; public projects may use a cloud provider. Selection comes from config,
-    never hardcoded.
+    Real data goes only to the Claude API or Azure OpenAI (CORRECTION 68):
+    `settings.data_class` and the Settings validator make any other provider on
+    real data a startup error. Synthetic/public projects may use another provider.
+    Selection comes from config, never hardcoded.
     """
 
     def __init__(self, provider: str | None = None):
-        # Resolve from config/env; fall back to local Ollama for safety.
-        self.provider = provider or settings.ai_provider  # e.g. "ollama"
+        # Resolve from config. An explicit override is re-checked: the validator only
+        # saw settings, not this argument. REAL_DATA_PROVIDERS lives in config/settings.py.
+        self.provider = provider or settings.ai_provider  # e.g. "anthropic"
+        if settings.data_class == "real" and self.provider not in REAL_DATA_PROVIDERS:
+            raise ConfigError("real data goes to the Claude API or Azure OpenAI only")
         self._client = self._init_client()
 
     def query(self, question: str, context: str) -> QueryResponse:
@@ -1231,14 +1270,18 @@ class AIProvider:
 
 ### Rules
 - Provider selection via `settings.ai_provider` (pydantic-settings) — never hardcoded
-- **The fallback is always local, never cloud.** A misconfigured provider must fail
-  closed toward privacy.
+- **Real data fails closed.** With `data_class="real"` the only providers are the Claude API
+  and Azure OpenAI. A fallback may move between those two; if neither answers after
+  `stamina`'s retries, the run stops with a clear error. A misconfigured provider fails at
+  startup.
 - Retries via `stamina` — capped attempts AND total time, jittered backoff, transient
   errors only (never on `ValidationError`). SDK clients built with `max_retries=0`.
 - Timeout: `settings.request_timeout_s`, 30 seconds default — passed to the SDK client too
   (the Anthropic SDK's own default read timeout is 600 s)
 - API keys typed `SecretStr`; unwrapped only at the client constructor
-- Fallback: if primary provider fails, try secondary — **within the same privacy tier**
+- Fallback stays within the data's tier: real data only between the Claude API and Azure
+  OpenAI; synthetic or public data to any approved provider — never a free/training-eligible
+  tier
 
 ---
 
@@ -1253,7 +1296,8 @@ class AIProvider:
 - [ ] Provider retries use `stamina`; schema failures are NOT retried; SDK `max_retries=0`
 - [ ] Model-filled schema (`LLMAnswer`) carries no measured fields (tokens, latency)
 - [ ] No raw streaming to a display; retrieved text / tool output treated as data
-- [ ] Provider switchable via config, fallback is local (not hardcoded, not cloud)
+- [ ] Provider switchable via config (not hardcoded); real data reaches only the Claude API or
+      Azure OpenAI and fails closed (`settings.data_class`)
 - [ ] Workflow vs agent classified explicitly in the ADR and README
 - [ ] Any irreversible action path has human sign-off **and** a kill-switch
 - [ ] No `temperature` / `top_p` / `top_k` sent to Claude (API 2026-10-21); reproducibility via the response cache
@@ -1870,10 +1914,11 @@ Check for:
   timestamp, so two runs in the same millisecond share an id.
 
 **Provider routing**
-- Provider must come from `settings.ai_provider`, never hardcoded, and the
-  **fallback must be local, not cloud** — and stay within the same privacy tier. This
-  is a rule about the *code you are auditing*; it holds even though no agent harness
-  here has a local path any more.
+- Provider must come from `settings.ai_provider`, never hardcoded. Real data
+  (`settings.data_class="real"`) may reach only the **Claude API** or **Azure OpenAI**
+  (CORRECTION 68): flag 🔴 any other provider, judge or fallback on that path, and a
+  real-data path that falls back outside those two instead of failing closed. This is a
+  rule about the *code you are auditing*; the agents' own rule is ADR-0010.
 - Free / training-eligible tiers used with any project data.
 - Sensitive values in URLs or query strings.
 

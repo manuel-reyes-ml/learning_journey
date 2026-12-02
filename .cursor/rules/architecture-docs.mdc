@@ -209,8 +209,9 @@ contracts and tests · the decisions and their rejected alternatives.
 > ❌ **Not** diagrams presented without the decision behind them. The ADR is what turns
 > a diagram into evidence of judgement.
 
-**Then, in order:** evaluation-metrics table · 15–30s demo GIF · "What I Learned" ·
-Conventional Commit history.
+**Then, in order:** the 🧪 Evaluation section with the metrics table, **directly after ③** ·
+quick start · "What I Learned" · Conventional Commit history. The 15–30s demo GIF sits in the
+header, above the fold, where the 40-second scan needs it.
 
 ---
 

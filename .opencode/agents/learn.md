@@ -250,9 +250,10 @@ Try these exercises:
 **GenAI / LLM SDK Patterns** (SDK-first architecture)
 - LLM SDK calls: request/response lifecycle, token counting, cost tracking
 - Structured outputs: Pydantic models as response schemas, validation on every call
-- **Provider abstraction: local Ollama as the privacy-first default; Anthropic SDK as
-  the primary cloud provider; OpenRouter for bulk agentic work. Switching without
-  code rewrites, and why the fallback must be local, never cloud.**
+- **Provider abstraction: Claude (Anthropic SDK) as the primary provider; Claude and Azure
+  OpenAI as the only providers that see real data; OpenRouter for bulk agentic work on
+  synthetic data. Switching without code rewrites, and why real data fails closed rather
+  than falling back outside those two (CORRECTION 68).**
 - AI guardrails: query validation, response sanitization, governance-as-code
 - AI observability: token usage, latency, cost per query, provider used
 - Prompt engineering: system prompts, few-shot examples, structured outputs; sampling

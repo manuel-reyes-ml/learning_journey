@@ -1,3 +1,5 @@
+# Per-repo copies: point `url` at that repo's scope document, not the profile root —
+# a contact link should land on the document it names.
 blank_issues_enabled: false
 contact_links:
   - name: "📄 Project scope docs"
