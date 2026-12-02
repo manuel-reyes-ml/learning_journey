@@ -3,7 +3,8 @@ name: draft-issue
 description: Draft a production-grade GitHub Issue from a one-line goal. Outputs Markdown; does not create the Issue.
 argument-hint: "[one-line goal]"
 allowed-tools: Read, Grep, Glob, Bash(cat:*), Bash(bash .github/scripts/draft_issue_context.sh:*), Bash(gh issue list:*), Bash(find:*), Bash(ls:*)
-model: sonnet
+model: opus
+effort: xhigh
 context: fork
 agent: Plan
 background: false
