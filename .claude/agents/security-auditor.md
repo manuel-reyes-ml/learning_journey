@@ -5,6 +5,7 @@ data-boundary violations. Read-only. Use before staging any change on finance-ad
 tools: Read, Grep, Glob, Bash
 disallowedTools: Edit, Write, NotebookEdit, WebFetch, WebSearch
 model: sonnet
+effort: high
 permissionMode: plan
 ---
 <!-- GENERATED FILE — DO NOT EDIT.
