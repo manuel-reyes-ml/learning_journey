@@ -3,7 +3,8 @@ name: eval
 description: Run the AI evaluation suite and report scores against thresholds (RAG, agentic, GEval), and confirm the CI gate is real.
 argument-hint: "[optional]"
 allowed-tools: Read, Grep, Glob, Bash(cat:*), Bash(bash .github/scripts/eval_context.sh:*), Bash(uv run deepeval:*), Bash(grep:*)
-model: sonnet
+model: opus
+effort: xhigh
 context: fork
 agent: eval-guardian
 background: false
