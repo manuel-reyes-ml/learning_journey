@@ -3,7 +3,8 @@ name: task-brief
 description: Generate a complete Agent Task Brief for a GitHub Issue number — Gate 1, no implementation.
 argument-hint: "[issue-number]"
 allowed-tools: Read, Grep, Glob, Write, Bash(cat:*), Bash(bash .github/scripts/task_brief_context.sh:*)
-model: sonnet
+model: opus
+effort: xhigh
 disable-model-invocation: true
 ---
 
