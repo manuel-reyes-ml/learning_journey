@@ -3,7 +3,8 @@ name: pr-prep
 description: Generate a pull request description for the current branch. Outputs Markdown; does not create the PR.
 argument-hint: "[optional]"
 allowed-tools: Read, Grep, Glob, Bash(cat:*), Bash(bash .github/scripts/pr_prep_context.sh:*), Bash(git diff:*), Bash(git log:*), Bash(git rev-parse:*)
-model: sonnet
+model: opus
+effort: high
 context: fork
 agent: Plan
 background: false
