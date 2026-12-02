@@ -5,6 +5,7 @@ and GEval, with the raised bar for AFC and Crucible. Read and eval commands only
 tools: Read, Grep, Glob, Bash
 disallowedTools: Edit, Write, NotebookEdit, WebFetch, WebSearch
 model: sonnet
+effort: high
 permissionMode: plan
 ---
 <!-- GENERATED FILE — DO NOT EDIT.
