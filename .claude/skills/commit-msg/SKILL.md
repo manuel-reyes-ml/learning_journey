@@ -4,6 +4,7 @@ description: Generate a conventional-commits message for the currently staged ch
 argument-hint: "[optional scope hint]"
 allowed-tools: Read, Grep, Glob, Bash(cat:*), Bash(bash .github/scripts/commit_msg_context.sh:*), Bash(git diff:*), Bash(git log:*)
 model: haiku
+effort: medium
 context: fork
 agent: Plan
 background: false
