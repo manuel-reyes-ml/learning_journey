@@ -5,6 +5,7 @@ C4 diagrams and README structure. Read-only, reports but never edits.
 tools: Read, Grep, Glob, Bash
 disallowedTools: Edit, Write, NotebookEdit, WebFetch, WebSearch
 model: sonnet
+effort: xhigh
 permissionMode: plan
 ---
 <!-- GENERATED FILE — DO NOT EDIT.
