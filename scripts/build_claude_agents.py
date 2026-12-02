@@ -64,6 +64,7 @@ data-boundary violations. Read-only. Use before staging any change on finance-ad
 tools: Read, Grep, Glob, Bash
 disallowedTools: Edit, Write, NotebookEdit, WebFetch, WebSearch
 model: sonnet
+effort: high
 permissionMode: plan""",
     ),
     "eval-guardian": (
@@ -74,6 +75,7 @@ and GEval, with the raised bar for AFC and Crucible. Read and eval commands only
 tools: Read, Grep, Glob, Bash
 disallowedTools: Edit, Write, NotebookEdit, WebFetch, WebSearch
 model: sonnet
+effort: high
 permissionMode: plan""",
     ),
     "pattern-scout": (
@@ -84,6 +86,7 @@ Read-only, can fetch docs and the web. Use to find better or newer approaches.
 tools: Read, Grep, Glob, Bash, WebFetch, WebSearch
 disallowedTools: Edit, Write, NotebookEdit
 model: opus
+effort: xhigh
 permissionMode: plan""",
     ),
     "docs-sync": (
@@ -94,6 +97,7 @@ C4 diagrams and README structure. Read-only, reports but never edits.
 tools: Read, Grep, Glob, Bash
 disallowedTools: Edit, Write, NotebookEdit, WebFetch, WebSearch
 model: sonnet
+effort: xhigh
 permissionMode: plan""",
     ),
     "docs-fix": (
@@ -105,6 +109,7 @@ The writable counterpart to docs-sync.
 tools: Read, Grep, Glob, Bash, Edit, Write
 disallowedTools: WebFetch, WebSearch
 model: sonnet
+effort: xhigh
 hooks:
   PreToolUse:
     - matcher: "*"
