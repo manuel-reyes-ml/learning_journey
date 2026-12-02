@@ -3,7 +3,8 @@ name: readme
 description: Draft a production-grade README from the repo and the flagship template. Outputs Markdown; does not write files.
 argument-hint: "[optional]"
 allowed-tools: Read, Grep, Glob, Bash(cat:*), Bash(bash .github/scripts/readme_context.sh:*), Bash(git log:*), Bash(find:*), Bash(ls:*), Bash(head:*)
-model: sonnet
+model: opus
+effort: high
 context: fork
 agent: Plan
 background: false
