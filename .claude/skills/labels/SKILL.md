@@ -4,6 +4,7 @@ description: Create or update the standard GitHub label taxonomy for a repo and 
 argument-hint: "[owner/repo — optional, defaults to current]"
 allowed-tools: Read, Grep, Glob, Bash(cat:*), Bash(bash .github/scripts/labels_run.sh:*), Bash(gh label list:*), Bash(gh repo view:*)
 model: sonnet
+effort: low
 disable-model-invocation: true
 ---
 
