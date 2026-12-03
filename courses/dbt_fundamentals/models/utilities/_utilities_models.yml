@@ -8,3 +8,49 @@ models:
         description: "Individual dates."
         data_type: date
         data_tests: [unique, not_null]
+
+  # ---------------------------------------------------------------------------
+  # Python model. dbt does NOT support contracts or unit_tests on Python models,
+  # so it is guarded three other ways: data tests here, a known-answer singular
+  # test (tests/assert_known_holidays_flagged.sql) and pytest (python_tests/).
+  # The contract lives on dim_dates, the SQL model people actually query.
+  # ---------------------------------------------------------------------------
+  - name: int_dates__flag_holidays
+    description: >
+      One row per calendar day from all_dates (grain: date_day), flagged with
+      whether it is a holiday on the configured calendar. Built in Python with the
+      `holidays` library because holiday rules (nth-weekday holidays, observed
+      days) are not a fixed list of dates.
+    config:
+      meta:
+        # US = federal holidays + observed days · NYSE = market closures
+        holiday_calendar: US
+    columns:
+      - name: date_day
+        description: "Calendar day. The grain."
+        data_type: date
+        data_tests: [unique, not_null]
+      - name: is_holiday
+        description: "True when date_day is a holiday (or an observed holiday) on holiday_calendar."
+        data_type: boolean
+        data_tests: [not_null]
+      - name: holiday_name
+        description: "Holiday name from the `holidays`library; null on non-holidays"
+        data_type: varchar
+      - name: holiday_calendar
+        description: "Which calendar flagged the row."
+        data_type: varchar
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["US", "NYSE"]
+    data_tests:
+      # The left join must keep every date exactly once: no lost or duplicated days.
+      - dbt_utils.equal_rowcount:
+          arguments:
+            compare_model: ref('all_dates')
+      # The two holiday columns must agree with each other.
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "is_holiday = (holiday_name is not null)"
