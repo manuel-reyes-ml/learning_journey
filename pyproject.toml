@@ -84,3 +84,5 @@ select = [
     "SIM",  # simplify
     "RUF",  # ruff-specific
 ]
+
+per-file-target-version = { "courses/dbt_fundamentals/models/**/*.py" = "py312" }
