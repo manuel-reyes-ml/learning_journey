@@ -143,8 +143,8 @@ Ceiling if every conditional fires: ≈ $1,594 (≈ $1,719 with both Claude exam
 ## 🤖 How I work — environment & AI workflow
 
 - **Editors:** VS Code (Python, SQL, Jupyter) · Cursor (hosts the agent harness)
-- **Agent harness:** OpenCode is the writer; Claude Code is a read-only reviewer — one portable `AGENTS.md` contract drives both. A guard hook blocks agent `git commit` / `push`, so every commit is made by a human. Planning runs on a local model; regulated or proprietary code is never opened in a cloud harness. Decisions are recorded in [`docs/adr/`](docs/adr/).
-- **Models:** Anthropic SDK (primary) · Gemini (fallback) · Ollama + LM Studio (local, privacy-routed) · OpenRouter (overflow)
+- **Agent harness:** Claude Code plans and reviews; OpenCode executes the approved task brief — one portable `AGENTS.md` contract drives both. A guard hook blocks agent `git commit` / `push`, so every commit is made by a human. Agents: Claude models may read all data, including real data (read-only, with approval); OpenCode's models get code and synthetic data only. Project code: real data goes only to the Claude API or Azure OpenAI; every other provider gets synthetic data. Decisions are recorded in [`docs/adr/`](docs/adr/).
+- **Models:** Anthropic SDK (primary) and Azure OpenAI — the two providers for real data · Gemini and OpenRouter (synthetic data only) · local models (Ollama, LM Studio) no longer used
 - **Python:** 3.14, standard GIL build · `uv` with a committed `uv.lock` · ruff · mypy (CI-only, by ADR) · pytest
 - **Commit boundary:** pinned pre-commit hooks — a strict subset of CI — `ruff-check` → `ruff-format`, `uv-lock`, `gitleaks`, `detect-private-key`, `nbstripout` where notebooks exist, and Conventional Commits on the `commit-msg` stage
 
