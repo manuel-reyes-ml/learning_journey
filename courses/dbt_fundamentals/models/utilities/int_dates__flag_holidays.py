@@ -42,7 +42,7 @@ CALENDARS: dict[str, Callable[[Iterable[int]], holidays.HolidayBase]] = {
 }
 
 # Explicit schema for the lookup: no type guessing, and a stable shape to join on.
-HOLIDAY_SCHEMA = StructType(
+HOLIDAY_SCHEMA: StructType = StructType(
     [
         StructField("HOLIDAY_DATE", DateType(), nullable=False),
         StructField("HOLIDAY_NAME", StringType(), nullable=False),
@@ -50,7 +50,9 @@ HOLIDAY_SCHEMA = StructType(
 )
 
 
-def build_holiday_rows(calendar: str, first_year: int, last_year: int) -> list[tuple[date, str]]:
+def build_holiday_rows(
+    calendar: str, first_year: int, last_year: int
+) -> list[tuple[date, str]]:
     """Return one ``(holiday_date, holiday_name)`` row per holiday date, sorted.
 
     The ``holidays`` object is a dict keyed by date. When two holidays share a
@@ -68,7 +70,13 @@ def build_holiday_rows(calendar: str, first_year: int, last_year: int) -> list[t
     return sorted(lookup.items())
 
 
-def model(dbt: "DbtObj", session: Session) -> DataFrame:  # quotes: Snowflake runs Python 3.12
+# dbt can't save a Polars table on Snowflake. On Snowflake, dbt only accepts a
+# Snowpark or pandas DataFrame as the model's output.
+#
+# All python models need to be defined with this specific syntax.
+def model(
+    dbt: "DbtObj", session: Session
+) -> DataFrame:  # quotes: Snowflake runs Python 3.12
     """Entry point dbt calls. Returns a Snowpark DataFrame (lazy, runs in Snowflake)."""
     dbt.config(
         materialized="table",  # Python models build tables (or incremental), never views
@@ -91,20 +99,34 @@ def model(dbt: "DbtObj", session: Session) -> DataFrame:  # quotes: Snowflake ru
     # A Snowpark Row carries no column types, so cast() tells the checker what we expect.
     first_day, last_day = cast("tuple[date | None, date | None]", tuple(bounds))
     if first_day is None or last_day is None:
-        raise ValueError("all_dates is empty; refusing to build a holiday calendar from nothing")
+        raise ValueError(
+            "all_dates is empty; refusing to build a holiday calendar from nothing"
+        )
 
+    # Python builds the holiday list with the holidays library (about a dozen rows a year) with
+    # a fixed schema, and session.create_dataframe sends it to Snowflake.
     holiday_df = session.create_dataframe(
         build_holiday_rows(calendar, first_day.year, last_day.year),
         schema=HOLIDAY_SCHEMA,
     )
 
+    # dbt's own docs use holidays as their example, but they convert the whole table to pandas
+    # and run a function on each value. The same page warns that pandas runs on a single machine
+    # and can't use the warehouse's parallel compute. My version keeps the data in Snowflake and
+    # uses Python only for the holiday rules, which SQL can't handle cleanly
+    # (Thanksgiving is the 4th Thursday, weekend holidays shift to a weekday).
+
     # LEFT join: every date survives, and holidays light up where they match.
+    # Snowflake does a left join, and IS_HOLIDAY is true where a holiday
+    # date matched. Every output column is named explicitly.
     flagged = dates.join(
         holiday_df, dates.col("DATE_DAY") == holiday_df.col("HOLIDAY_DATE"), how="left"
     )
 
     # Name every output column explicitly, so the table's shape never depends on
     # whatever the inputs happen to carry.
+    #
+    # In dbt you always need to return your data frame at the end of your models.
     return flagged.select(
         dates.col("DATE_DAY").alias("DATE_DAY"),
         holiday_df.col("HOLIDAY_DATE").is_not_null().alias("IS_HOLIDAY"),
