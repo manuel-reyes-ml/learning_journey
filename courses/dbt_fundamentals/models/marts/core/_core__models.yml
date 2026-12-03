@@ -1,0 +1,52 @@
+models:
+  - name: dim_core__dates
+    description: >
+      Date dimension: one row per calendar day (grain: date_day), with weekend,
+      holiday and business-day flags. The public, contracted face of
+      int_dates__flag_holidays. Query this model, not the Python one.
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: date_day
+        description: "Calendar day. The grain."
+        data_type: date
+        # to set up constraints The model has to have an enforced contract, which means giving
+        # every column an explicit data_type.
+        # dbt applies them to table and incremental models, and skips them entirely for views
+        # and ephemeral models. Python models can't have contracts, which is why the constraints
+        # live on dim_dates (SQL) and not on the Python model.
+        constraints:
+          - type: not_null # enforced by Snowflake: blocks nulls during the build
+          - type: primary_key # Snowflake records it but does not enforce it; the test does
+        data_tests: [unique, not_null] # unique does the real duplicate check
+      - name: is_weekend
+        description: "True on Saturday and Sunday."
+        data_type: boolean
+        data_tests: [not_null]
+      - name: is_holiday
+        description: "True on a holiday (or observed holiday) of holiday_calendar."
+        data_type: boolean
+        data_tests: [not_null]
+      - name: is_business_day
+        description: "True when the day is neither a weekend nor a holiday."
+        data_type: boolean
+        data_tests: [not_null]
+      - name: holiday_name
+        description: "Holiday name; null on non-holidays."
+        data_type: varchar
+      - name: holiday_calendar
+        description: "Calendar used for the holiday flags (US or NYSE)."
+        data_type: varchar
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["US", "NYSE"]
+
+# Constraints are database rules that dbt writes into the CREATE TABLE statement,
+# so Snowflake itself checks the data as it's written. Data tests are the opposite:
+# they check the table after it's built.
+#   no_null: Enforced: the build fails if a null arrives.
+#   primary_key, unique, foreign_key: Recorded, not enforced: duplicates still get in.
+#   Documents the grain for BI and ERD tools.
