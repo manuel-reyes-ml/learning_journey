@@ -72,6 +72,7 @@ members = [
 [tool.ruff]
 line-length = 100
 target-version = "py314"
+per-file-target-version = { "courses/dbt_fundamentals/models/**/*.py" = "py312" }
 
 [tool.ruff.lint]
 select = [
@@ -84,5 +85,3 @@ select = [
     "SIM",  # simplify
     "RUF",  # ruff-specific
 ]
-
-per-file-target-version = { "courses/dbt_fundamentals/models/**/*.py" = "py312" }
