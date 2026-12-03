@@ -23,7 +23,7 @@ CODE_PATHS := foundations scripts llm-api-smoke-test $(SPELLER)
 
 .PHONY: help sync hooks hooks-run hooks-update claude-agents claude-agents-check claude-rules \
 		claude-rules-check claude-rules-list lint format test claude-gen opencode-agents \
-		opencode-agents-check opencode-agents-list harness-gen docker-build docker-run \
+		opencode-agents-check opencode-agents-list harness-gen harness-check docker-build docker-run \
 		docker-stop docker-remove market-gen market-load market-build market
 
 help:  					## Show the available targets
@@ -79,6 +79,8 @@ opencode-agents-list:	## Show each OpenCode agent and the files its body is buil
 	$(PYTHON) scripts/build_opencode_agents.py --list
 
 harness-gen: claude-gen opencode-agents	 ## Regenerate every harness artifact (Claude + OpenCode)
+
+harness-check: claude-agents-check claude-rules-check opencode-agents-check  ## Drift check for both harnesses (the same three checks pre-commit runs)
 
 # --- quality -----------------------------------------------------------------
 # Paths match the `files:` scope of the ruff hooks in .pre-commit-config.yaml.
