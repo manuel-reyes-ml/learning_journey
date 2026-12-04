@@ -1,10 +1,11 @@
 # AGENTS.md — Project Rules (portable contract)
 
 > Standing instructions for every agent session in this repo.
-> Read natively by **Cursor** and **OpenCode**; **Claude Code** loads it through the
-> `@AGENTS.md` import in `CLAUDE.md`. This is the single source of the behavioural
-> contract. Detail lives in `.cursor/rules/*.mdc` (mirrored for Claude Code as generated
-> copies in `.claude/rules/`), glob-scoped so most rules load only when relevant.
+> Read natively by **OpenCode**; **Claude Code** loads it through the `@AGENTS.md`
+> import in `CLAUDE.md`. This is the single source of the behavioural contract.
+> Detail lives in `.github/docs/prompts/rules/*.md` (mirrored for Claude Code as
+> generated copies in `.claude/rules/`), glob-scoped so most rules load only when
+> relevant.
 > **Commit this file to Git.**
 
 **Career-transition context:** roadmap **v10.0** · **Stage 1 — Internal AI Builder
@@ -37,7 +38,7 @@ pair-programmer, not an autocompleter.
 ## Teaching mode
 
 - Honour the `[TEACH] [EXPLAIN] [FAST] [DEBUG] [REVIEW] [COMPARE] [PRACTICE]`
-  prefixes from `learning-mode.mdc`.
+  prefixes from `learning-mode.md`.
 - Name design patterns when you use them — including the **agentic taxonomy**
   (Anthropic's workflow-vs-agent distinction is the canonical frame). Surface
   tradeoffs and alternatives.
@@ -60,7 +61,7 @@ emphasis, never quality.
   public functions.
 - Validate **all** external and LLM data through Pydantic. Never trust raw output.
 
-**Logging — structlog, not stdlib idiom** (`observability.mdc`)
+**Logging — structlog, not stdlib idiom** (`observability.md`)
 - Use **`structlog` kwargs**: `log.info("records_loaded", path=str(p), rows=n)`.
 - **Never f-strings and never `%s`/`%d` interpolation of payload data in log
   calls.** The event name is a stable `snake_case` queryable key, not a sentence.
@@ -70,7 +71,7 @@ emphasis, never quality.
   never carry locals (`show_locals=False`).
 - A run binds the full `uuid.uuid7().hex` as `run_id` with `bound_contextvars(...)`.
 
-**CLI output — Rich** (`cli-patterns.mdc`)
+**CLI output — Rich** (`cli-patterns.md`)
 - **Only the CLI layer prints or exits** (`cli.py`, a command's `main()`): no
   `print()`, `console.print()` or `sys.exit()` in library code. The stdlib-only
   generators in `scripts/build_*.py` are exempt.
@@ -119,7 +120,7 @@ emphasis, never quality.
 
 ---
 
-## Evaluation-first (see `testing-and-eval.mdc`)
+## Evaluation-first (see `testing-and-eval.md`)
 
 - Eval is a **merge-blocking gate**, not an afterthought. Flag the failing test
   case by name.
@@ -139,7 +140,7 @@ emphasis, never quality.
   kill-switch regardless of eval scores.** Evals inform; they never authorize a
   live trade.
 
-## Workflow gates (see `git-workflow.mdc`)
+## Workflow gates (see `git-workflow.md`)
 
 - Branch naming: `<type>/<issue#>-<short-desc>` (feature/bugfix/refactor/docs/…).
 - Conventional Commits: `type(scope): subject` (imperative, ≤72 chars, lowercase).
@@ -171,7 +172,7 @@ test (CORRECTION 41 §7).
   rather than proceeding.
 
 **The projects' own code has its own run-time rule** (CORRECTION 68 · ADR-0012,
-`ai-sdk-patterns.mdc`). It governs what the code does with data, not which agents may
+`ai-sdk-patterns.md`). It governs what the code does with data, not which agents may
 read it: the code itself is not proprietary, so both harnesses read it.
 
 - **Real and synthetic data may go to the Claude API or Azure OpenAI** — the two
@@ -234,22 +235,22 @@ reads, or you're unsure why a line is needed.
 
 ---
 
-## Detail rules — `.cursor/rules/` (glob-scoped)
+## Detail rules — `.github/docs/prompts/rules/` (glob-scoped)
 
 | File | Loads when editing |
 |---|---|
-| `python-core.mdc` | any `.py` — style, types, docstrings, Polars/pandas, errors, async |
-| `observability.mdc` | logging / redaction / settings / retry paths |
-| `cli-patterns.mdc` | `cli.py`, `errors.py`, `__main__.py`, `scripts/`, `commands/` |
-| `provenance.mdc` | manifests, caches, event logs, intake, `runs/`, `reports/` |
-| `testing-and-eval.mdc` | `tests/**`, `conftest.py`, `eval_dataset.json` |
-| `dbt-sql.mdc` | `*.sql`, `dbt_project.yml`, dbt `models/` / `macros/` / `snapshots/` |
-| `project-scaffold.mdc` | **always** (`alwaysApply`) — `pyproject.toml`, `Dockerfile`, `Makefile`, CI |
-| `architecture-docs.mdc` | **always** (`alwaysApply`) — `docs/adr/**`, `*.dsl`, `README.md` |
-| `ai-sdk-patterns.mdc` | `src/ai/**`, providers, guardrails, schemas, agents |
-| `streamlit-patterns.mdc` | `app/**`, `pages/**` |
-| `git-workflow.mdc` | **always** (`alwaysApply`) — `.github/**`, `CHANGELOG.md` |
-| `learning-mode.mdc` | agent-requested (teaching depth, stage calibration) |
+| `python-core.md` | any `.py` — style, types, docstrings, Polars/pandas, errors, async |
+| `observability.md` | logging / redaction / settings / retry paths |
+| `cli-patterns.md` | `cli.py`, `errors.py`, `__main__.py`, `scripts/`, `commands/` |
+| `provenance.md` | manifests, caches, event logs, intake, `runs/`, `reports/` |
+| `testing-and-eval.md` | `tests/**`, `conftest.py`, `eval_dataset.json` |
+| `dbt-sql.md` | `*.sql`, `dbt_project.yml`, dbt `models/` / `macros/` / `snapshots/` |
+| `project-scaffold.md` | **always** (`alwaysApply`) — `pyproject.toml`, `Dockerfile`, `Makefile`, CI |
+| `architecture-docs.md` | **always** (`alwaysApply`) — `docs/adr/**`, `*.dsl`, `README.md` |
+| `ai-sdk-patterns.md` | `src/ai/**`, providers, guardrails, schemas, agents |
+| `streamlit-patterns.md` | `app/**`, `pages/**` |
+| `git-workflow.md` | **always** (`alwaysApply`) — `.github/**`, `CHANGELOG.md` |
+| `learning-mode.md` | agent-requested (teaching depth, stage calibration) |
 
 OpenCode has no glob loading: it loads `python-core`, `observability` and
 `project-scaffold` in every session (`instructions` in `opencode.jsonc`) and inlines the
