@@ -65,6 +65,10 @@ experiments/scratch.py
 **/CLAUDE.local.md
 **/.claude/agent-memory-local/
 
+# Cursor — retired editor (ADR-0013). Rule sources live in .github/docs/prompts/rules/;
+# ignore any .cursor/ that an editor or an old checkout recreates.
+.cursor/
+
 # Docker bind-mount output (make docker-run)
 data_test_recontoy/
 
