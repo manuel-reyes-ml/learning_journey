@@ -1,10 +1,11 @@
 # ADR-0010 — Claude models may read real data; OpenCode Go models get code and synthetic data only
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-01)
 - **Date:** 2026-12-01
 - **Deciders:** Manuel Reyes
 - **Supersedes:** ADR-0008 (local-planner fitness); the local-model routing in ADR-0001 §2, §5, §6 and §9
-- **Related:** ADR-0001 (harness architecture), ADR-0007 (dual-harness plan writes) ·
+- **Related:** ADR-0001 (harness architecture), ADR-0007 (dual-harness plan writes),
+  ADR-0012 (the run-time rule for project code) ·
   roadmap CORRECTION 67 (supersedes C41 §5, C41 §7 and C42 §7)
 
 ## Context
