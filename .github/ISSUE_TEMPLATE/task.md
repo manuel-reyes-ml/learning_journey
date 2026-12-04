@@ -12,7 +12,7 @@ assignees: ""
  The packs you tick here should match the ones in the task brief and the PR.
  /task-brief reads this body, not the comment thread: record final decisions here.
  DATA BOUNDARY (CORRECTION 67): agents read this Issue — shapes only, never real values.
- Standards source: AGENTS.md + .cursor/rules/. Roadmap v10.0.
+ Standards source: AGENTS.md + .github/docs/prompts/rules/. Roadmap v10.0.
 -->
 
 ## 🎯 Objective
@@ -118,7 +118,7 @@ assignees: ""
 - **Data contract / freshness SLA:** if downstream consumers exist
 - **Export checks:** template header alignment; opens in Excel
 - **dbt** *(if models change)*: marts contract-enforced, grain stated + tested, unit tests on new
-  logic, sources with freshness (`dbt-sql.mdc`)
+  logic, sources with freshness (`dbt-sql.md`)
 </details>
 
 <details>
