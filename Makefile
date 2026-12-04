@@ -54,13 +54,13 @@ claude-agents:			## Regenerate .claude/agents/ and .claude/output-styles/ from s
 claude-agents-check:	## Fail if any generated agent file is stale
 	$(PYTHON) scripts/build_claude_agents.py --check
 
-claude-rules:  			## Rebuild .claude/rules/*.md from the canonical .cursor/rules/*.mdc bodies.
+claude-rules:  			## Rebuild .claude/rules/*.md from the canonical .github/docs/prompts/rules/*.md sources.
 	$(PYTHON) scripts/build_claude_rules.py
 
 claude-rules-check:		## Fail if a generated rule file is out of date or orphaned (CI / pre-commit).
 	$(PYTHON) scripts/build_claude_rules.py --check
 
-claude-rules-list:		## Show which .mdc maps to which rule, and whether it is path-scoped.
+claude-rules-list:		## Show which source maps to which rule, and whether it is path-scoped.
 	$(PYTHON) scripts/build_claude_rules.py --list
 
 claude-gen: claude-agents claude-rules  ## Regenerate both harness artifacts in one step.
