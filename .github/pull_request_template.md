@@ -1,7 +1,7 @@
 <!--
 =====================================================================
  PULL REQUEST TEMPLATE — short core + collapsible capability packs
- Synced to roadmap v10.0. Standards source: AGENTS.md + .cursor/rules/.
+ Synced to roadmap v10.0. Standards source: AGENTS.md + .github/docs/prompts/rules/.
 
  TITLE: a Conventional Commit — `type(scope): imperative summary`, ≤ 72 chars.
    Squash-merge turns it into the commit on main: write it for whoever reads
@@ -126,7 +126,7 @@ uv run pre-commit run --all-files                 # gitleaks · lock · harness 
 - [ ] Idempotent: rerun produces stable output
 - [ ] Data contract / freshness SLA stated if downstream consumers exist
 
-### dbt *(if this change touches models, sources or seeds — `dbt-sql.mdc`)*
+### dbt *(if this change touches models, sources or seeds — `dbt-sql.md`)*
 - [ ] `uv run dbt build` green — contracts, data tests and unit tests
 - [ ] Each touched mart: contract enforced; grain stated in the description **and** tested (`unique`)
 - [ ] New or changed logic has a dbt unit test; reconciliations tie out and quarantine unmatched rows
