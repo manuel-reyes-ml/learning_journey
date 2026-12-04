@@ -1,4 +1,29 @@
-""" """
+"""Format one file after an OpenCode edit, using the commit's own ruff-format hook.
+
+WHY THIS SCRIPT EXISTS
+----------------------
+OpenCode formats a file after its `write`, `edit` and `patch` tools change it, once
+`formatter` is set in `opencode.jsonc`. Its built-in `ruff` formatter would run
+whatever `ruff` is on PATH, on every `.py` file in the repository. That differs from
+the commit gate in two ways:
+
+  Version  ->  the gate runs the ruff pinned by the hook's `rev:` in
+               .pre-commit-config.yaml, which can differ from PATH or uv.lock.
+  Scope    ->  the gate formats only the paths in the hook's `files:` regex. Course
+               exercises outside it are not ruff-formatted, and OpenCode reformats the
+               WHOLE file, not just the edited lines (opencode#14450).
+
+So this script runs that same hook on the one file: `pre-commit run ruff-format
+--files <path>`. Version and scope then come from one place, and a file the gate would
+skip is skipped here too. With `--files`, pre-commit does not stash unstaged changes,
+so the agent's work in other files is never touched.
+
+Format only. `ruff check --fix` stays at commit time: run in the middle of a task it
+can delete an import the agent added for code it has not written yet (F401).
+
+Usage (OpenCode passes the absolute path):
+    python3 scripts/format_on_edit.py /abs/path/to/file.py
+"""
 
 # =============================================================================
 # IMPORTS
