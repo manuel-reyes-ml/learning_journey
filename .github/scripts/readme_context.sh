@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # readme_context.sh — context loader for /readme. Read-only. See ADR-0003.
 #
-# NOTE: architecture-docs.mdc is deliberately NOT loaded here. It is a Cursor
+# NOTE: architecture-docs.md is deliberately NOT loaded here. It is a glob-scoped
 # rule; on OpenCode the specialist route lives in the docs-sync agent, and on
 # neither harness does this command need a second copy. See ADR-0003.
 set -uo pipefail
