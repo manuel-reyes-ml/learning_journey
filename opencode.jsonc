@@ -56,6 +56,35 @@
   // are not affected: they always run their own configured model.
   "model": "opencode-go/glm-5.2",
 
+  // === Format on edit (replaces the retired Cursor hook — ADR-0013) ==========
+  // OpenCode formats a file after its write/edit/patch tools change it. Setting
+  // `formatter` to an object turns ON every built-in whose binary it finds, so
+  // the built-ins that could touch this repo are switched off by name:
+  //   ruff  - would run whatever `ruff` is on PATH, on every .py file
+  //   uv    - `uv format` brings its own ruff version
+  //   shfmt - no shell style is set for .github/scripts/*.sh
+  //   prettier / biome / oxfmt - inert today (no package.json); off so a future
+  //           one cannot reformat AGENTS.md, rules or YAML behind an agent's back
+  // `commit-ruff` runs the SAME pre-commit hook the commit runs, on that one
+  // file (scripts/format_on_edit.py): ruff's version comes from the hook's `rev:`
+  // and the scope from its `files:` regex — one source, no drift. Format only;
+  // `ruff check --fix` stays at commit time (mid-task it can delete an import
+  // the agent has added but not used yet). OpenCode reformats the WHOLE file,
+  // not the edited lines (opencode#14450) — safe here because every file inside
+  // the hook's scope is already formatted, and files outside it are skipped.
+  "formatter": {
+    "ruff": { "disabled": true },
+    "uv": { "disabled": true },
+    "shfmt": { "disabled": true },
+    "prettier": { "disabled": true },
+    "biome": { "disabled": true },
+    "oxfmt": { "disabled": true },
+    "commit-ruff": {
+      "command": ["python3", "scripts/format_on_edit.py", "$FILE"],
+      "extensions": [".py", ".pyi"]
+    }
+  },
+
   // === Global permissions — apply to EVERY agent, before its own rules =======
   // V2 changed one default quietly: reads and edits OUTSIDE the project now run
   // without a prompt (V1 asked). The first rule restores the V1 behaviour.
@@ -486,38 +515,38 @@
   // === Rule loading ==========================================================
   // `instructions` is unchanged in V2. AGENTS.md is loaded automatically — it
   // holds the behavioural contract and the production non-negotiables, and it is
-  // ALSO read natively by Cursor and Claude Code, so it stays the single portable
-  // source of truth. (V2 no longer reads CLAUDE.md — AGENTS.md is the one to keep.)
+  // ALSO imported by Claude Code (`@AGENTS.md` in CLAUDE.md), so it stays the single
+  // portable source of truth. (V2 no longer reads CLAUDE.md — AGENTS.md is the one to keep.)
   //
   // IMPORTANT: `instructions` is FLAT — OpenCode has no glob-activation semantics.
   // Every file listed here loads in EVERY session, regardless of the `globs:` /
-  // `alwaysApply:` frontmatter (those are Cursor-only). So list only the rules that
+  // `alwaysApply:` frontmatter (only build_claude_rules.py reads it). So list only the rules that
   // apply to nearly all work; route the specialist rules per-agent instead (below).
   "instructions": [
-    ".cursor/rules/python-core.mdc",        // style, types, docstrings, pandas, errors
-    ".cursor/rules/observability.mdc",      // structlog, stamina, pydantic-settings, secrets
-    ".cursor/rules/project-scaffold.mdc"    // tree, uv, ruff/mypy, Makefile, Docker, CI
+    ".github/docs/prompts/rules/python-core.md",        // style, types, docstrings, pandas, errors
+    ".github/docs/prompts/rules/observability.md",      // structlog, stamina, pydantic-settings, secrets
+    ".github/docs/prompts/rules/project-scaffold.md"    // tree, uv, ruff/mypy, Makefile, Docker, CI
   ]
 
   // === Specialist rules — routed per agent ===================================
   // Each specialist rule is INLINED into its agent's prompt, so it loads only when
-  // that agent runs, not on every session (the per-agent equivalent of Cursor's
-  // glob scoping). OpenCode 2.x does NOT expand {file:...} in agent files (probed
+  // that agent runs, not on every session (the per-agent equivalent of glob
+  // scoping). OpenCode 2.x does NOT expand {file:...} in agent files (probed
   // 2026-11-18, ADR-0001 §14 row 8), so each agent file is half generated:
   //   frontmatter  (model, mode, permissions) -> edit in .opencode/agents/<name>.md
   //   body         -> edit the sources, then `make opencode-agents`:
   //                   .github/docs/prompts/agents/<name>.md (shared with Claude),
   //                   <name>.opencode-delta.md (OpenCode-only note, optional),
-  //                   .cursor/rules/*.mdc (which rules: RULES table in the script)
+  //                   .github/docs/prompts/rules/*.md (which rules: RULES table in the script)
   //   Never edit a body by hand — pre-commit and CI reject drift.
   // The `instructions` list above is different: it DOES load in 2.x (same probe).
   //
-  //   eval-guardian.md    -> testing-and-eval.mdc + provenance.mdc + dbt-sql.mdc
-  //   docs-sync.md        -> architecture-docs.mdc
-  //   docs-fix.md         -> architecture-docs.mdc + git-workflow.mdc
-  //   security-auditor.md -> observability.mdc + ai-sdk-patterns.mdc + cli-patterns.mdc
-  //   pattern-scout.md    -> ai-sdk-patterns.mdc
-  //   learn.md            -> learning-mode.mdc            (mode: primary, Tab-selectable)
+  //   eval-guardian.md    -> testing-and-eval.md + provenance.md + dbt-sql.md
+  //   docs-sync.md        -> architecture-docs.md
+  //   docs-fix.md         -> architecture-docs.md + git-workflow.md
+  //   security-auditor.md -> observability.md + ai-sdk-patterns.md + cli-patterns.md
+  //   pattern-scout.md    -> ai-sdk-patterns.md
+  //   learn.md            -> learning-mode.md            (mode: primary, Tab-selectable)
   //
   // V2 STATUS of the Markdown agents/commands (migrated in the same patch):
   //   - Agents use `permissions:` arrays; `temperature` removed (V2 no longer
@@ -529,13 +558,14 @@
   //     effect (commands run in the current session), so verify that context
   //     isolation still happens before relying on it.
   //
-  // `streamlit-patterns.mdc` is narrow enough to reference ad hoc with @ when
+  // `streamlit-patterns.md` is narrow enough to reference ad hoc with @ when
   // working in `app/` — it does not need a standing route. NOTE: V2 commands do
   // not expand @path inside stored templates; @ still works when typed in chat.
   //
-  // NOTE: observability.mdc is in `instructions` AND routed to security-auditor.
+  // NOTE: observability.md is in `instructions` AND routed to security-auditor.
   // That is intentional and harmless — a subagent runs in its own context, so
   // there is no double-load in a single window.
   //
-  // Cursor loads all twelve rules by glob automatically; nothing extra is needed there.
+  // Rule sources live in .github/docs/prompts/rules/ since ADR-0013 (Cursor retired,
+  // CORRECTION 69). Claude Code reads its generated copies in .claude/rules/ (ADR-0009).
 }
