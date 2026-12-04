@@ -9,7 +9,7 @@ paths:
 ---
 
 <!-- GENERATED FILE — DO NOT EDIT.
-     Body:    .cursor/rules/cli-patterns.mdc
+     Body:    .github/docs/prompts/rules/cli-patterns.md
      Scoping: the `globs:` field in that file
      Rebuild: make claude-rules
 
@@ -25,7 +25,7 @@ paths:
 > **D10** — errors always on **stderr**; the coloured traceback only with `--traceback`.
 > Codifies `learning_journey/foundations/src/learning_journey/` (`cli.py`, `errors.py`,
 > `scripts/load_market_seed.py`), with the fixes from the Nov 30 review.
-> The logging half (structlog, JSONL file, redaction) is `observability.mdc`.
+> The logging half (structlog, JSONL file, redaction) is `observability.md`.
 >
 > **Why Rich, and why this shape:** the tools people trust from the terminal print the
 > same way: a quiet success line with counts and elapsed time (dbt's `Completed
@@ -35,7 +35,7 @@ paths:
 > 15-second demo GIF.
 >
 > Verified Nov 30 2026: Python 3.14, rich 15.0, structlog 26.1. All modules below pass
-> `mypy --strict`, `ruff` (incl. `S`, `BLE`, `DTZ`) and the tests in `testing-and-eval.mdc`.
+> `mypy --strict`, `ruff` (incl. `S`, `BLE`, `DTZ`) and the tests in `testing-and-eval.md`.
 
 ---
 
@@ -74,7 +74,7 @@ src/
 ├── cli.py                    # out/err consoles · build_parser · print_error · print_summary · run()
 ├── errors.py                 # ExitCode · AppError family
 ├── observability/
-│   ├── logging_setup.py      # configure_logging() — observability.mdc
+│   ├── logging_setup.py      # configure_logging() — observability.md
 │   └── redaction.py          # scrub() / redact_pii — used by logs AND by cli.py
 └── commands/ (or scripts/)   # one module per command: library functions + main()
 ```
@@ -306,7 +306,7 @@ def run(
   writes stderr and is passed
   to `configure_logging(console=err)`, so console logs, `Progress` and messages share one
   Rich console — log lines print above a live bar instead of tearing it
-  (`observability.mdc`).
+  (`observability.md`).
 - **`Text.assemble`, never markup f-strings, for anything that contains data.** A message
   like `bad value [bold red]x[/] in column` or a path with `[1]` in it would be parsed as
   style tags and silently changed. `Text` pieces are printed literally (tested).
@@ -491,14 +491,14 @@ structlog's ANSI with `Text.from_ansi`, then the same rules apply):
 
 **CI:** Rich's docs recommend `TTY_COMPATIBLE=1` and `TTY_INTERACTIVE=0` for GitHub Actions
 — colour in the log viewer, no animation frames. Set them in the workflow `env:` block
-(`project-scaffold.mdc`). **Docker:** `ENV LOG_FORMAT=json`; Rich is then silent anyway.
+(`project-scaffold.md`). **Docker:** `ENV LOG_FORMAT=json`; Rich is then silent anyway.
 
 ---
 
 ## 🧪 Testing CLI output
 
 Assert on what a user and a script see — streams, exit codes, text — not on Rich
-internals. Full tests in `testing-and-eval.mdc` (§ CLI output contract). Minimum set:
+internals. Full tests in `testing-and-eval.md` (§ CLI output contract). Minimum set:
 
 - success → exactly one line on stdout, bold green, starting `[succeeded]`; stderr empty
   at default verbosity;

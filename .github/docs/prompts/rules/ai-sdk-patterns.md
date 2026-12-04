@@ -78,7 +78,7 @@ in ADRs, and in the README.
 Where a rule can decide, a rule decides. Arithmetic, date math, code lookups and
 exact-match reconciliation never go to a model: non-determinism in an arithmetic check
 is a defect, not a feature. Measure the split (the Layer-1 share) and report it. This is
-also what the README label means (`architecture-docs.mdc`): **AI-powered** when the model
+also what the README label means (`architecture-docs.md`): **AI-powered** when the model
 does the core job, **AI-assisted** when a deterministic core decides.
 
 ### 🔴 Crucible live-path invariant (non-negotiable)
@@ -182,7 +182,7 @@ BLOCKED_OPERATIONS = ["DELETE", "UPDATE", "INSERT", "DROP", "os.", "subprocess"]
 - PII scan runs on EVERY AI response before display — no exceptions
 - **No raw token streaming to a display.** A streamed response reaches the screen before
   the scan can run. Stream into a buffer, scan and validate, then render. If streaming UX
-  is required, scan per sentence and hold anything unscanned (see `streamlit-patterns.mdc`).
+  is required, scan per sentence and hold anything unscanned (see `streamlit-patterns.md`).
 - Query validation runs BEFORE sending to LLM — reject dangerous queries early
 - **Retrieved documents and tool outputs are untrusted input** (indirect prompt
   injection). They are data in a delimited block, never instructions. A tool result can
@@ -197,7 +197,7 @@ BLOCKED_OPERATIONS = ["DELETE", "UPDATE", "INSERT", "DROP", "os.", "subprocess"]
   Write the threat model down as an ADR, with the items not mitigated listed.
 
 > **This is Layer 3 of the defense-in-depth model** and is distinct from the log
-> redaction processor in `observability.mdc` (Layer 1). Both exist deliberately;
+> redaction processor in `observability.md` (Layer 1). Both exist deliberately;
 > neither replaces the other.
 
 > **Stage fit:** regex PII + keyword blocklists are the honest **Stage-1 baseline** — cheap,
@@ -222,7 +222,7 @@ structlog.contextvars.clear_contextvars()
 structlog.contextvars.bind_contextvars(query_id=query_id, provider=provider_name)
 
 # ✅ Log per-query metrics (provider/model come from config — never hardcoded).
-# Kwargs, not extra={} — see observability.mdc § Structured Logging.
+# Kwargs, not extra={} — see observability.md § Structured Logging.
 log.info(
     "ai_query_completed",
     model_requested=model_name,       # from settings, e.g. "claude-sonnet-5-5"
@@ -260,7 +260,7 @@ import stamina
 # anthropic 2.12). Never retry BadRequestError / AuthenticationError / ValidationError.
 TRANSIENT = (anthropic.RateLimitError, anthropic.APIConnectionError, anthropic.InternalServerError)
 
-# Built with max_retries=0 — stamina is the ONE retry layer (observability.mdc).
+# Built with max_retries=0 — stamina is the ONE retry layer (observability.md).
 @stamina.retry(on=TRANSIENT, attempts=3, timeout=60.0)
 def _call_provider(request_id: str, messages: list[dict]) -> anthropic.types.Message:
     ...
@@ -288,7 +288,7 @@ already-guarded message list, never a raw participant record.
 - **Record the exact model id per call** (`response.model`), not only the alias you asked
   for — aliases move to new snapshots. The run manifest's `models` map holds the same ids.
 - **Cost is a first-class metric, not a nice-to-have** — it feeds the README's ② Cost
-  section directly (see `architecture-docs.mdc`). Track cost-per-query from day one.
+  section directly (see `architecture-docs.md`). Track cost-per-query from day one.
 - Cost estimation uses published API pricing (update when rates change)
 - **Cost mechanisms worth naming in ② Cost:** prompt caching (a stable system prompt and
   context placed first; measured through the cache-token fields above), the Batch API for
@@ -308,7 +308,7 @@ API key to the `Authorization` header.
 
 - **"Temperature 0" is not a reproducibility control for Claude any more.** Determinism
   comes from the **content-addressed response cache** + the run manifest
-  (`provenance.mdc`): same inputs → same cache key → byte-identical replay.
+  (`provenance.md`): same inputs → same cache key → byte-identical replay.
 - Keep `temperature=0` only where the provider still accepts it (Gemini, OpenAI chat
   models). AFC's wording — "temperature 0 *where the provider supports it*" — is
   exactly right; put the provider's sampling settings into the cache key.
@@ -440,7 +440,7 @@ async def test_mcp_tool_is_read_only_and_returns_structured_content() -> None:
 - Async tests need `pytest-asyncio` with `asyncio_mode = "auto"` (and
   `asyncio_default_fixture_loop_scope = "function"`) in `[tool.pytest.ini_options]`.
 - **stdio servers must never write to stdout** — stdout *is* the protocol channel. Our
-  logging already goes to stderr (`observability.mdc`); never use `cli.out` or `print()`
+  logging already goes to stderr (`observability.md`); never use `cli.out` or `print()`
   in a server module.
 - Return ids, verdicts and versions — never participant fields. The same guardrails and
   `scrub()` apply to tool output as to any display boundary.

@@ -17,7 +17,7 @@ alwaysApply: false
 > and the old redaction processor let PII through in 5 of 7 probed paths.
 > **Nov 30 2026:** logging rebuilt on the `learning_journey` reference (Rich console +
 > JSONL file + `LOG_FORMAT=json`); `dict_tracebacks` (leaked locals) removed; Rich
-> tracebacks kept but drawn from a scrubbed trace; provenance moved to `provenance.mdc`.
+> tracebacks kept but drawn from a scrubbed trace; provenance moved to `provenance.md`.
 > Output decisions D9/D10 (Nov 30): success line green on stdout; coloured traceback
 > only with `--traceback`.
 
@@ -75,7 +75,7 @@ stamina owns the policy, build the client with `max_retries=0` and an explicit `
 - **Jitter is mandatory** — synchronized retries from parallel workers are a thundering
   herd that keeps a recovering service down.
 - **Deactivate globally in tests** (`stamina.set_active(False)`) so the suite doesn't
-  spend real seconds sleeping through backoffs. Fixture in `testing-and-eval.mdc`. To test
+  spend real seconds sleeping through backoffs. Fixture in `testing-and-eval.md`. To test
   the retry path itself, use `stamina.set_testing(True, attempts=N)`: no backoff, capped
   attempts, the predicate still runs.
 - **Retry logs carry the call's arguments.** stamina's structlog instrumentation logs
@@ -96,20 +96,20 @@ stamina owns the policy, build the client with `max_retries=0` and an explicit `
 > *our* processor chain. "Rendering within structlog" leaves third-party logs unformatted;
 > `python-json-logger` works but leaves the event dict to a formatter that silently drops
 > context and swallows exceptions. **Record this choice as an ADR** — see
-> `architecture-docs.mdc`.
+> `architecture-docs.md`.
 >
 > **Reference implementation:** `learning_journey/foundations/src/learning_journey/`
 > (`logging_setup.py`, `errors.py`, `cli.py`). The modules below are that design plus
 > three fixes found in the Nov 30 2026 review (value redaction in every sink, no Rich
 > traceback after redaction, one shared Rich console). The user-facing half (what Rich
-> prints, the error format, exit codes) is in **`cli-patterns.mdc`**.
+> prints, the error format, exit codes) is in **`cli-patterns.md`**.
 
 ### Where output goes
 
 | What | Stream | Who reads it | Produced by |
 |---|---|---|---|
-| The **result**: the green `[succeeded] …` line, or `--json` data | **stdout** | the person, or the next program in a pipe | `cli.out` (Rich) — `cli-patterns.mdc` |
-| **Messages**: progress, warnings, `error:` / `hint:`, the `--traceback` panel | **stderr** | the person at the terminal | `cli.err` (Rich) — `cli-patterns.mdc` |
+| The **result**: the green `[succeeded] …` line, or `--json` data | **stdout** | the person, or the next program in a pipe | `cli.out` (Rich) — `cli-patterns.md` |
+| **Messages**: progress, warnings, `error:` / `hint:`, the `--traceback` panel | **stderr** | the person at the terminal | `cli.err` (Rich) — `cli-patterns.md` |
 | **Console logs** (`-v` INFO, `-vv` DEBUG) | **stderr**, through the *same* Rich console | the person debugging | structlog → `RichConsoleHandler` |
 | **JSONL file** (`--log-file PATH`) | file, append, DEBUG and up | you later, DuckDB, `jq` | structlog → `FileHandler`, JSON |
 | **Container mode** (`LOG_FORMAT=json`) | stderr, one JSON object per line; Rich silenced | Docker / the collector | structlog → `StreamHandler`, JSON |
@@ -415,7 +415,7 @@ def configure_logging(
   `ValueError("bad row for 123-45-6789")` reached the screen). `scrubbed_traceback()`
   extracts Rich's `Trace` with `show_locals=False`, scrubs every exception message, note
   and syntax-error line (chained and grouped exceptions too), then renders it. The same
-  function draws the `--traceback` panel (`cli-patterns.mdc`).
+  function draws the `--traceback` panel (`cli-patterns.md`).
 - **Rich prints source lines; that is code, not data.** The traceback shows the code around
   each frame. Real identifiers never belong in source (synthetic-only + `gitleaks`); the
   scrub protects *runtime* values. Tests build their PII at runtime for that reason.
@@ -443,7 +443,7 @@ def configure_logging(
 > kwarg, nested dict, list, `%s` arg of a third-party logger, third-party `extra=`,
 > `warnings.warn`, exception message) × 3 sinks (Rich console, JSON stderr, JSONL file):
 > 0 leaks, 0 locals. `mypy --strict` and `ruff` (incl. `S`, `BLE`, `DTZ`) clean. The tests
-> are in `testing-and-eval.mdc`.
+> are in `testing-and-eval.md`.
 
 ### Querying the JSONL file
 
@@ -585,7 +585,7 @@ touching call sites:
 
 Operational logs (this file) are **disposable**. Run manifests, report headers, ledgers,
 append-only domain events and content-addressed caches are **durable evidence** — they
-live in `provenance.mdc`. Never put evidence in gitignored `logs/`.
+live in `provenance.md`. Never put evidence in gitignored `logs/`.
 
 ---
 
@@ -598,7 +598,7 @@ a single forgotten call site should never be able to leak participant data.
 
 **Layer 1 — `scrub()` at every output boundary** (above): last step of both log chains,
 and inside every Rich print helper (`print_error`, `print_summary`, report renderers —
-`cli-patterns.mdc`). Centralized, covers third-party libraries echoing prompts or request
+`cli-patterns.md`). Centralized, covers third-party libraries echoing prompts or request
 bodies. Rich prints do **not** pass through structlog, so the helpers must call it.
 
 **Layer 2 — `SecretStr` on every credential.** Pydantic masks the value in `repr()` and
@@ -613,7 +613,7 @@ def mask_ssn(ssn: str) -> str:
     return f"***-**-{ssn[-4:]}" if len(ssn) >= 4 else "***"
 ```
 
-> Layer 3 is distinct from the response-guardrail PII scan in `ai-sdk-patterns.mdc`,
+> Layer 3 is distinct from the response-guardrail PII scan in `ai-sdk-patterns.md`,
 > which runs on LLM output *before display*. Both exist deliberately; neither replaces
 > the other.
 
@@ -679,7 +679,7 @@ class Settings(BaseSettings):
 
     # Eval judge — read by tests/conftest.py, never by DeepEval's implicit defaults.
     # Claude generates, Azure OpenAI judges: both are cleared for real data, and the
-    # judge is not the generator's provider (testing-and-eval.mdc § judge policy).
+    # judge is not the generator's provider (testing-and-eval.md § judge policy).
     eval_judge_provider: Literal["anthropic", "azure_openai", "gemini"] = "azure_openai"
     eval_judge_model: str | None = None  # model name; required by the judge fixture
     eval_judge_deployment: str | None = None  # Azure deployment name

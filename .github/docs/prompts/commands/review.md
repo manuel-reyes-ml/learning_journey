@@ -7,7 +7,7 @@ All context you need has already been injected above this text by
 `@` references by design: command-template substitution is single-pass, so either would
 arrive as literal text and silently never run (ADR-0003, `command-context-loading`).
 
-Path-scoped rules don't load in this context — Read the .cursor/rules/*.mdc whose globs
+Path-scoped rules don't load in this context — Read the .github/docs/prompts/rules/*.md whose globs
 match the changed files first.
 
 **Check the context first.** If a block above is missing, empty, or shows a line
@@ -58,7 +58,7 @@ Then statically verify across the `.py` sources provided:
 - A `Progress` / `status` must use the same Rich console as the log handler (`cli.err`),
   with `disable=not console.is_interactive`
 
-**CLI output (Rich) — see `cli-patterns.mdc`**
+**CLI output (Rich) — see `cli-patterns.md`**
 - stdout (`cli.out`) carries the result only: the green `[succeeded] …` line, or `--json`
   instead of it. Progress, warnings, errors, logs and the traceback go to stderr (`cli.err`)
 - The coloured traceback prints only when `--traceback` is passed; otherwise the screen

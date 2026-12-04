@@ -4,7 +4,7 @@ paths:
 ---
 
 <!-- GENERATED FILE — DO NOT EDIT.
-     Body:    .cursor/rules/python-core.mdc
+     Body:    .github/docs/prompts/rules/python-core.md
      Scoping: the `globs:` field in that file
      Rebuild: make claude-rules
 
@@ -20,10 +20,10 @@ paths:
 > 3.14 multiprocessing defaults, pandas CoW wording and the future-import rationale were
 > corrected; every claim marked "verified" was run.
 >
-> **Companions (glob-scoped, load separately):** `observability.mdc` (logging,
-> retries, config, secrets) · `testing-and-eval.mdc` · `project-scaffold.mdc`
-> (uv, ruff/mypy config, Makefile, Docker, CI) · `architecture-docs.mdc` ·
-> `ai-sdk-patterns.mdc` · `streamlit-patterns.mdc`.
+> **Companions (glob-scoped, load separately):** `observability.md` (logging,
+> retries, config, secrets) · `testing-and-eval.md` · `project-scaffold.md`
+> (uv, ruff/mypy config, Makefile, Docker, CI) · `architecture-docs.md` ·
+> `ai-sdk-patterns.md` · `streamlit-patterns.md`.
 >
 > The non-negotiables and the commit gate live in **`AGENTS.md`** at the repo root.
 
@@ -91,7 +91,7 @@ def __init__(self):
 
 > Formatting is enforced by `ruff format`. **Black is retired** — do not run it,
 > do not reference it in commit messages or hooks. Import sorting is Ruff's `I`
-> lint rule; there is no standalone `isort`. Config lives in `project-scaffold.mdc`.
+> lint rule; there is no standalone `isort`. Config lives in `project-scaffold.md`.
 
 ### Import Organization
 ```python
@@ -431,12 +431,12 @@ assert result.duplicated(subset=['id']).sum() == 0, "Unexpected duplicates!"
 ## ⚠️ Error Handling
 
 > **Pydantic model design, `Field()` conventions and structured-output rules live in
-> `ai-sdk-patterns.mdc`** — that is the single source for them. This section covers
+> `ai-sdk-patterns.md`** — that is the single source for them. This section covers
 > exception design and control flow only.
 
 ### Exception Patterns
 ```python
-# ✅ Expected, user-fixable failures subclass AppError (src/errors.py — cli-patterns.mdc).
+# ✅ Expected, user-fixable failures subclass AppError (src/errors.py — cli-patterns.md).
 #    The class carries its stable `code` and its exit code, so the CLI boundary prints
 #    `error[code]: …` + hint and exits correctly with no lookup table.
 #    Never name one `ValidationError`: it shadows pydantic.ValidationError, which the
@@ -463,7 +463,7 @@ def process_file(filepath: Path) -> pl.LazyFrame:
         raise ValueError(f"Unsupported file type: {filepath.suffix}")
 
 # ✅ Catch specific exceptions, not bare except.
-#    Log with structlog kwargs — see observability.mdc.
+#    Log with structlog kwargs — see observability.md.
 try:
     result = risky_operation()
 except ValueError as e:
@@ -538,7 +538,7 @@ async def main():
   results are acceptable and each failure is logged (above); use `TaskGroup` (3.11+) when
   the batch is all-or-nothing. It cancels the siblings on the first failure.
 
-Retry policy for these calls is `stamina` — see `observability.mdc`.
+Retry policy for these calls is `stamina` — see `observability.md`.
 
 ---
 
@@ -578,7 +578,7 @@ for item in items:
 # ✅ Use join
 result = "".join(str(item) for item in items)
 
-# ❌ print() outside the CLI layer — no level, no context, no redaction (cli-patterns.mdc)
+# ❌ print() outside the CLI layer — no level, no context, no redaction (cli-patterns.md)
 # ❌ f-strings or %-interpolation of payload data in log calls
-#    (both destroy structured logging — see observability.mdc)
+#    (both destroy structured logging — see observability.md)
 ```

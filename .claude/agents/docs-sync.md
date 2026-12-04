@@ -28,19 +28,20 @@ exception: it compares these files with *each other*, never with code.
 - `.github/**` — PR/issue templates, workflows, scripts, and the **auto-generated**
   `.github/docs/project_labels.md`.
 - `.opencode/**` and `.claude/**` — harness command/agent definitions.
-- `.cursor/**` — Cursor rules (`.mdc`), which are standards the code follows.
+- `.github/docs/prompts/rules/` (inside `.github/**`) — the rule sources, which are
+  standards the code follows, not docs that describe it.
 
 `AGENTS.md` **is** in scope and is the highest-value file to audit: it is the
 behavioural contract loaded into every session in **both** harnesses, so drift there
 propagates twice over. Check especially that its stated standards (logging idiom, CLI
 output, packaging, stage context, eval thresholds and judge policy, privacy routing)
-match the `.cursor/rules/` set and the roadmap version.
+match the `.github/docs/prompts/rules/` set and the roadmap version.
 
 **Dual-harness drift — specific to this repo.** One source of truth, several generated
 or imported mirrors:
 - `CLAUDE.md` imports `AGENTS.md` (`@AGENTS.md`). Rule prose copied into `CLAUDE.md`
   instead of the import is ⚠️ **Stale** — the two harnesses will diverge.
-- `.claude/rules/*.md` are **generated full copies** of `.cursor/rules/*.mdc`
+- `.claude/rules/*.md` are **generated full copies** of `.github/docs/prompts/rules/*.md`
   (`scripts/build_claude_rules.py`), because `.claude/rules/` does not expand `@path`
   imports (ADR-0009). Full rule prose there is correct — never report it as drift.
   Drift is a copy that differs from its source, or a copy with no source:

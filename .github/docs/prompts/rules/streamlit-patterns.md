@@ -7,7 +7,7 @@ alwaysApply: false
 # Streamlit Patterns (Dashboard & AI UI)
 
 > Scoped rules for Streamlit apps. Auto-attached when editing `app/` or `pages/` files.
-> Reviewed Nov 2026: `st.navigation` layout aligned with `project-scaffold.mdc` (the
+> Reviewed Nov 2026: `st.navigation` layout aligned with `project-scaffold.md` (the
 > legacy `pages/` directory and numbered prefixes are retired), and a streaming/guardrail rule.
 
 ---
@@ -46,12 +46,12 @@ pg.run()
 
 ### Key Rules
 - **Business logic NEVER lives in `app/`** — views import from `src/`
-- Entry point is `app/main.py` (matches the Dockerfile `CMD` in `project-scaffold.mdc`)
+- Entry point is `app/main.py` (matches the Dockerfile `CMD` in `project-scaffold.md`)
 - **No `pages/` directory next to the entrypoint.** Once `st.navigation` runs, Streamlit
   ignores `pages/` and logs a warning that the two conflict. The `pages/` mechanism is
   legacy, and so are numbered file prefixes (`01_…`). Ordering lives in `st.navigation`.
 - Config comes from `settings` (`pydantic-settings`), never `os.environ` and never
-  `st.secrets` read directly in a page — see `observability.mdc`
+  `st.secrets` read directly in a page — see `observability.md`
 
 ---
 
@@ -84,7 +84,7 @@ def get_llm_client():
 - **Cache collected frames, never a `pl.LazyFrame`** — a LazyFrame is an unexecuted
   plan, so caching one caches nothing and hides the cost. `.collect()` first.
 - `st.dataframe()` and `st.line_chart()` render Polars frames natively; convert with
-  `.to_pandas()` only for a library that demands it (see `python-core.mdc`)
+  `.to_pandas()` only for a library that demands it (see `python-core.md`)
 - `@st.cache_resource` → DB connections, API clients, ML models (singleton)
 - ❌ Don't cache functions with side effects (logging, writes, API mutations)
 - ❌ Don't use `@st.cache_data` for unhashable objects (DB connections, clients)
@@ -143,7 +143,7 @@ st.caption("⚠️ AI-generated insight. Verify before acting.")
 
 ### Display boundary is a guardrail boundary
 Nothing reaches `st.write`/`st.markdown` without having passed the response-side PII
-scan and Pydantic validation in `src/ai/guardrails.py` (see `ai-sdk-patterns.mdc`).
+scan and Pydantic validation in `src/ai/guardrails.py` (see `ai-sdk-patterns.md`).
 Apply the Layer-3 masking helpers (`mask_ssn` et al.) to any participant-adjacent field
 rendered on screen.
 

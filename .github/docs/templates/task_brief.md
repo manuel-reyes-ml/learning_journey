@@ -7,7 +7,7 @@
  Packs here must match the linked Issue and the eventual PR.
  DATA BOUNDARY (CORRECTION 67 · ADR-0010): OpenCode Go models read this brief. Describe
    shapes — field names, types, rules — never real values or identifying counts.
- Standards source: AGENTS.md (contract) + .cursor/rules/ (detail). Roadmap v10.0.
+ Standards source: AGENTS.md (contract) + .github/docs/prompts/rules/ (detail). Roadmap v10.0.
 -->
 
 ## Metadata
@@ -59,7 +59,7 @@ Read each file in full before Step 1. List only rules your session does not alre
 
 | Rule | Why (which file in Files to Change it covers) |
 |------|-----------------------------------------------|
-| `.cursor/rules/<rule>.mdc` | `path/to/file.py` — [reason] |
+| `.github/docs/prompts/rules/<rule>.md` | `path/to/file.py` — [reason] |
 
 If none apply, write: "None beyond the always-loaded rules."
 
@@ -110,7 +110,7 @@ uv run pre-commit run --all-files             # gitleaks · lock · harness drif
 7. **Commit-gate status** — which items in the `AGENTS.md` gate are not yet clean
 
 ## Stop Conditions — stop and ask if:
-- Requirements conflict with existing patterns or with a `.cursor/rules/` standard.
+- Requirements conflict with existing patterns or with a `.github/docs/prompts/rules/` standard.
 - An unlisted file must change.
 - Criteria can't be met without scope expansion.
 - Business logic or thresholds are unclear.
@@ -118,7 +118,7 @@ uv run pre-commit run --all-files             # gitleaks · lock · harness drif
 - Real data would need to be read, or a real value would need to appear in code, fixtures,
   logs or this brief (CORRECTION 67).
 - Project code would send real data to a provider other than the Claude API or Azure OpenAI,
-  or fall back to one instead of failing closed (CORRECTION 68 · `ai-sdk-patterns.mdc`).
+  or fall back to one instead of failing closed (CORRECTION 68 · `ai-sdk-patterns.md`).
 - A destructive edit is required and no capability audit has been run.
 
 
@@ -138,7 +138,7 @@ uv run pre-commit run --all-files             # gitleaks · lock · harness drif
 - Export: verify template headers align; output opens in Excel.
 - **dbt** *(if models change)*: `uv run dbt build` green; marts contract-enforced with the grain
   stated and tested; unit tests on new logic; incremental models keyed and safe to re-run
-  (`dbt-sql.mdc`).
+  (`dbt-sql.md`).
 </details>
 
 <details>

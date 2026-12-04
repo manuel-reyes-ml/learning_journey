@@ -28,7 +28,7 @@ Each agent file has a hand-edited top and a generated bottom:
 
   Body sources, in order:
     OpenCode-only note  ->  .github/docs/prompts/agents/<name>.opencode-delta.md  (optional)
-    Specialist rules    ->  .cursor/rules/<rule>.mdc, routed by the RULES table below
+    Specialist rules    ->  .github/docs/prompts/rules/<rule>.md, routed by the RULES table below
     Instructions        ->  .github/docs/prompts/agents/<name>.md  (shared with Claude)
 
 This mirrors `build_claude_agents.py`: same shared prompts, same `-delta.md` idea,
@@ -70,10 +70,10 @@ from typing import Final
 ROOT: Final[Path] = Path(__file__).resolve().parents[1]
 AGENTS_DIR: Final[Path] = ROOT / ".opencode" / "agents"
 PROMPTS_DIR: Final[Path] = ROOT / ".github" / "docs" / "prompts" / "agents"
-RULES_DIR: Final[Path] = ROOT / ".cursor" / "rules"
+RULES_DIR: Final[Path] = ROOT / ".github" / "docs" / "prompts" / "rules"
 
 # Which specialist rules each agent carries. This is the per-agent equivalent of
-# Cursor's glob scoping: a rule loads only when its agent runs. To add an agent,
+# glob scoping: a rule loads only when its agent runs. To add an agent,
 # create `.opencode/agents/<name>.md` with frontmatter, write its instructions in
 # `.github/docs/prompts/agents/<name>.md`, add a line here, then `make opencode-agents`.
 RULES: Final[Mapping[str, tuple[str, ...]]] = {
@@ -141,9 +141,9 @@ def split_frontmatter(text: str, where: str) -> tuple[str, str]:
 
 
 def read_source(path: Path, *, strip_header: bool = False) -> str:
-    """Read one body source, optionally dropping a Cursor frontmatter header.
+    """Read one body source, optionally dropping a rule's frontmatter header.
 
-    Cursor's `description:` / `globs:` / `alwaysApply:` steer Cursor's own loader;
+    A rule's `description:` / `globs:` / `alwaysApply:` drive `build_claude_rules.py`;
     inside an OpenCode prompt they are noise, so rules lose their header.
 
     Raises
@@ -186,7 +186,7 @@ def render(
     root : Path
         Repository root, used for display paths in the banner.
     agents_dir, prompts_dir, rules_dir : Path
-        Where agent files, shared prompts and Cursor rules live.
+        Where agent files, shared prompts and rule sources live.
 
     Returns
     -------
@@ -216,7 +216,7 @@ def render(
         sources.append(delta)
 
     for rule in rules:
-        rule_path = rules_dir / f"{rule}.mdc"
+        rule_path = rules_dir / f"{rule}.md"
         parts.append(read_source(rule_path, strip_header=True))
         sources.append(rule_path)
 

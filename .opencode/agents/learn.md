@@ -22,7 +22,7 @@ permissions:
      Edit the frontmatter above freely; it is the source for this agent's settings.
      Edit the body at its sources, then run `make opencode-agents`:
        .github/docs/prompts/agents/learn.opencode-delta.md
-       .cursor/rules/learning-mode.mdc
+       .github/docs/prompts/rules/learning-mode.md
        .github/docs/prompts/agents/learn.md
      OpenCode 2.x does not expand {file:...} in agent files (ADR-0001 §14).
 -->
@@ -171,7 +171,7 @@ Try these exercises:
 - List/dict/set comprehensions
 - `*args` and `**kwargs`
 
-**Dataframe Operations (both engines — see the policy in `python-core.mdc`)**
+**Dataframe Operations (both engines — see the policy in `python-core.md`)**
 - Polars: expressions, `with_columns`, `group_by`, lazy vs eager, `.explain()` plans
 - Polars: schema declaration at read, and why it is a data contract
 - pandas: `merge` vs `join` vs `concat`, `groupby` mechanics
@@ -284,7 +284,7 @@ Before we continue, let me verify my understanding:
 ```
 
 > If the answer to (2) names a real rejected alternative, **that is an ADR** — write it
-> while the reasoning is fresh. See `architecture-docs.mdc`.
+> while the reasoning is fresh. See `architecture-docs.md`.
 
 ### End of Session Summary
 ```
@@ -328,8 +328,8 @@ AE/DE build hours ≥ Applied-AI hours every fortnight** (C58/C59), so explanati
 to SQL / dbt / data modelling first when time is short.
 - Explain production Python thoroughly — typing, `uv`, `src/` layout, ruff/mypy
 - Emphasize SQL fundamentals and dataframe core operations (Polars-first, pandas at the boundaries)
-- **dbt from Stage 1:** the dbt Certified Developer Path, run locally in Cursor on dbt v2
-  with built-in DuckDB, behind the CORRECTION 66 probe (`dbt-sql.mdc`). Teach the
+- **dbt from Stage 1:** the dbt Certified Developer Path, run locally in VS Code on dbt v2
+  with built-in DuckDB, behind the CORRECTION 66 probe (`dbt-sql.md`). Teach the
   warehouse-side discipline: contracts, tests, grain, incremental and microbatch models,
   and state / defer for slim CI
 - Structured logging, typed config, and capped retries explained as *first-class*

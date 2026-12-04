@@ -12,7 +12,7 @@ alwaysApply: false
 > below are the ones `learning_journey/foundations/dbt/market_rehearsal` already uses,
 > written down so every project inherits them.
 >
-> Python-side data rules live in `python-core.mdc`. Pipeline tests in `testing-and-eval.mdc`.
+> Python-side data rules live in `python-core.md`. Pipeline tests in `testing-and-eval.md`.
 
 ---
 
@@ -120,7 +120,7 @@ models:
 ## 🔁 Incremental models — idempotency is the contract
 
 - Every incremental model has a `unique_key` and is **safe to re-run** for the same window
-  — the same idempotency rule as retried writes (`observability.mdc`).
+  — the same idempotency rule as retried writes (`observability.md`).
 - Prefer `incremental_strategy: microbatch` for time-series facts (batched by
   `event_time`, retriable per batch). Otherwise use `merge` with the key.
 - A `--full-refresh` must give the same result as the incremental history. Prove it

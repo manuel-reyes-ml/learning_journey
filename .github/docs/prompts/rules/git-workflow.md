@@ -11,7 +11,7 @@ alwaysApply: true
 > gate checklist — live in `AGENTS.md`** and apply in every session regardless of
 > which file is open. This file is the depth behind them.
 >
-> CI pipeline configuration lives in `project-scaffold.mdc`.
+> CI pipeline configuration lives in `project-scaffold.md`.
 > Reviewed Nov 2026: rulesets, `!` breaking-change syntax, the label single source,
 > `(human)` marks on history-rewriting commands, `.gitignore` additions.
 
@@ -69,7 +69,7 @@ git branch -d feature/42-add-user-export  # Delete local
   mechanism; classic branch protection still works. Ruleset: target `main` · require a pull
   request (0 approvals is honest for a solo repo) · require status checks (`quality`) ·
   block force pushes · block deletion · require linear history if you rebase-merge.
-- The eval gate is merge-blocking — see `testing-and-eval.mdc`
+- The eval gate is merge-blocking — see `testing-and-eval.md`
 
 ---
 
@@ -155,7 +155,7 @@ Closes #123
 ```
 
 > Keep production figures out of commit messages on regulated systems — the
-> deposition test applies to git history too. See `architecture-docs.mdc`.
+> deposition test applies to git history too. See `architecture-docs.md`.
 
 ### Footer References
 ```
@@ -363,7 +363,7 @@ MAJOR.MINOR.PATCH
 - [ ] IDE-specific files (`.idea/`, `.vscode/` settings)
 - [ ] OS-specific files (`.DS_Store`, `Thumbs.db`)
 
-**Always commit:** `uv.lock`, `AGENTS.md`, `.cursor/rules/`, `docs/adr/`,
+**Always commit:** `uv.lock`, `AGENTS.md`, `.github/docs/prompts/rules/`, `docs/adr/`,
 `architecture.dsl`, `data/synthetic/`.
 
 ### .gitignore Essentials
@@ -395,6 +395,7 @@ htmlcov/
 # IDE
 .idea/
 .vscode/
+.cursor/
 *.swp
 
 # OS
@@ -407,7 +408,7 @@ data/processed/
 data/outputs/
 !data/synthetic/
 
-# Logs — disposable — evidence lives in runs/ (provenance.mdc)
+# Logs — disposable — evidence lives in runs/ (provenance.md)
 logs/
 *.log
 
@@ -424,7 +425,7 @@ reports/*.pdf
 ```
 
 > The whitelist is `!data/synthetic/`, matching the directory in the project tree
-> (`project-scaffold.mdc`). There is no `data/sample/` directory in this standard.
+> (`project-scaffold.md`). There is no `data/sample/` directory in this standard.
 
 ---
 

@@ -66,8 +66,8 @@ permissions:
      Edit the frontmatter above freely; it is the source for this agent's settings.
      Edit the body at its sources, then run `make opencode-agents`:
        .github/docs/prompts/agents/docs-fix.opencode-delta.md
-       .cursor/rules/architecture-docs.mdc
-       .cursor/rules/git-workflow.mdc
+       .github/docs/prompts/rules/architecture-docs.md
+       .github/docs/prompts/rules/git-workflow.md
        .github/docs/prompts/agents/docs-fix.md
      OpenCode 2.x does not expand {file:...} in agent files (ADR-0001 §14).
 -->
@@ -118,12 +118,12 @@ rejected alternative *is the content* — a decision with no alternative is just
 
 Standing examples from this portfolio:
 - `structlog` + `ProcessorFormatter` over the three other stdlib-integration
-  strategies (see `observability.mdc` for the reasoning to record)
+  strategies (see `observability.md` for the reasoning to record)
 - **Output channels:** console logs on stderr via Rich + opt-in JSONL file + explicit
   `LOG_FORMAT=json`, over "log to stdout" and "JSON when not a TTY" — the rejected
-  alternatives are in `observability.mdc`; `argparse` over Typer; the green success line
+  alternatives are in `observability.md`; `argparse` over Typer; the green success line
   on stdout (dbt) over stderr (uv), and the coloured traceback only behind `--traceback`
-  (`cli-patterns.mdc`, decisions D9/D10)
+  (`cli-patterns.md`, decisions D9/D10)
 - **Reproducibility without `temperature`:** content-addressed response cache + run
   manifest, since Claude's API 2026-10-21 removed sampling parameters
 - GraphRAG hybrid over pure-vector retrieval
@@ -142,7 +142,7 @@ Standing examples from this portfolio:
 - **dbt engine of record:** dbt v2 (built-in DuckDB) over dbt Core 1.12 + dbt-duckdb,
   behind the CORRECTION 66 probe — the DataVault engine ADR owes this amendment
 - **Agent/LLM threat model** once a project adds RAG, tools or autonomy — the OWASP items
-  mitigated and the ones accepted (`ai-sdk-patterns.mdc`)
+  mitigated and the ones accepted (`ai-sdk-patterns.md`)
 
 ### Minimal MADR skeleton (MADR 4.0)
 
@@ -220,7 +220,7 @@ docker run --rm -v "$PWD:/usr/local/structurizr" structurizr/structurizr:<pinned
   -output /usr/local/structurizr/docs/diagrams
 ```
 
-This is wired as `make diagrams` — see `project-scaffold.mdc`.
+This is wired as `make diagrams` — see `project-scaffold.md`.
 
 > **Tooling moved (late 2025 → 2026).** `structurizr-cli`, Structurizr Lite and the
 > on-premises build are **end-of-life**. They were replaced by one `structurizr` tool
@@ -364,7 +364,7 @@ In the public README and on the résumé:
 > gate checklist — live in `AGENTS.md`** and apply in every session regardless of
 > which file is open. This file is the depth behind them.
 >
-> CI pipeline configuration lives in `project-scaffold.mdc`.
+> CI pipeline configuration lives in `project-scaffold.md`.
 > Reviewed Nov 2026: rulesets, `!` breaking-change syntax, the label single source,
 > `(human)` marks on history-rewriting commands, `.gitignore` additions.
 
@@ -422,7 +422,7 @@ git branch -d feature/42-add-user-export  # Delete local
   mechanism; classic branch protection still works. Ruleset: target `main` · require a pull
   request (0 approvals is honest for a solo repo) · require status checks (`quality`) ·
   block force pushes · block deletion · require linear history if you rebase-merge.
-- The eval gate is merge-blocking — see `testing-and-eval.mdc`
+- The eval gate is merge-blocking — see `testing-and-eval.md`
 
 ---
 
@@ -508,7 +508,7 @@ Closes #123
 ```
 
 > Keep production figures out of commit messages on regulated systems — the
-> deposition test applies to git history too. See `architecture-docs.mdc`.
+> deposition test applies to git history too. See `architecture-docs.md`.
 
 ### Footer References
 ```
@@ -716,7 +716,7 @@ MAJOR.MINOR.PATCH
 - [ ] IDE-specific files (`.idea/`, `.vscode/` settings)
 - [ ] OS-specific files (`.DS_Store`, `Thumbs.db`)
 
-**Always commit:** `uv.lock`, `AGENTS.md`, `.cursor/rules/`, `docs/adr/`,
+**Always commit:** `uv.lock`, `AGENTS.md`, `.github/docs/prompts/rules/`, `docs/adr/`,
 `architecture.dsl`, `data/synthetic/`.
 
 ### .gitignore Essentials
@@ -748,6 +748,7 @@ htmlcov/
 # IDE
 .idea/
 .vscode/
+.cursor/
 *.swp
 
 # OS
@@ -760,7 +761,7 @@ data/processed/
 data/outputs/
 !data/synthetic/
 
-# Logs — disposable — evidence lives in runs/ (provenance.mdc)
+# Logs — disposable — evidence lives in runs/ (provenance.md)
 logs/
 *.log
 
@@ -777,7 +778,7 @@ reports/*.pdf
 ```
 
 > The whitelist is `!data/synthetic/`, matching the directory in the project tree
-> (`project-scaffold.mdc`). There is no `data/sample/` directory in this standard.
+> (`project-scaffold.md`). There is no `data/sample/` directory in this standard.
 
 ---
 

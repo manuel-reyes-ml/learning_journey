@@ -22,7 +22,7 @@ defines the bar. Both are blocking — if either reports `CONTEXT_ERROR`, STOP.
 Fill the template following its structure:
 - **Title label:** "AI-powered …" only where the model does the core job (PostCheck,
   PolicyPulse, AFC, FormSense); "AI-assisted …" where a deterministic core decides
-  (DataVault, Crucible). See `architecture-docs.mdc`.
+  (DataVault, Crucible). See `architecture-docs.md`.
 - One-line, **finance-framed** value prop (what it is + who for + why different)
 - Functional badges only (CI, coverage, python, license, eval-gate) — no vanity badges.
   Claim a CI or eval badge only if the `CI WORKFLOWS` and `EVAL SUITE PRESENT?` blocks
@@ -61,7 +61,7 @@ Fill the template following its structure:
 Rules:
 - **Every quoted number traces to a run.** If the repo has `runs/`, name the `run_id` (or
   the manifest path) beside each metric; otherwise say the number is not yet reproducible
-  and flag the missing manifest against the standard (`provenance.mdc`).
+  and flag the missing manifest against the standard (`provenance.md`).
 - Use ONLY facts confirmable from the context blocks — never invent metrics, benchmarks,
   or features. Leave a `<TODO: …>` placeholder wherever a real number or demo link is
   needed.

@@ -29,9 +29,9 @@ permissions:
 <!-- GENERATED BODY — DO NOT EDIT BELOW THE FRONTMATTER.
      Edit the frontmatter above freely; it is the source for this agent's settings.
      Edit the body at its sources, then run `make opencode-agents`:
-       .cursor/rules/testing-and-eval.mdc
-       .cursor/rules/provenance.mdc
-       .cursor/rules/dbt-sql.mdc
+       .github/docs/prompts/rules/testing-and-eval.md
+       .github/docs/prompts/rules/provenance.md
+       .github/docs/prompts/rules/dbt-sql.md
        .github/docs/prompts/agents/eval-guardian.md
      OpenCode 2.x does not expand {file:...} in agent files (ADR-0001 §14).
 -->
@@ -98,7 +98,7 @@ class TestFunctionName:
 ### DataFrame Testing
 
 Test with **the engine the function under test actually uses** — see the dataframe
-engine policy in `python-core.mdc`. Polars for pipeline code, pandas for the retained
+engine policy in `python-core.md`. Polars for pipeline code, pandas for the retained
 rendering and template boundaries.
 
 ```python
@@ -310,7 +310,7 @@ def test_logs_print_above_a_live_progress_bar() -> None:
 ### CLI output contract
 
 What the person and the next program see: streams, exit codes, text. Fixture sets
-`NO_COLOR` and a fixed width so assertions compare plain text. Rules: `cli-patterns.mdc`.
+`NO_COLOR` and a fixed width so assertions compare plain text. Rules: `cli-patterns.md`.
 
 ```python
 # tests/test_cli_output.py
@@ -561,7 +561,7 @@ def test_classify_packet_from_cassette(provider) -> None:
   header names filtered so older cassettes and other providers are covered.
 - Synthetic inputs only — a cassette stores the full request and response bodies.
 - `make record` (local, with keys) re-records; CI runs `uv run pytest --record-mode=none`.
-- The content-addressed LLM cache (`provenance.mdc`) is the run-level replay; cassettes
+- The content-addressed LLM cache (`provenance.md`) is the run-level replay; cassettes
   are the test-level replay. Both exist; neither replaces the other.
 
 ### Coverage floors
@@ -697,7 +697,7 @@ logs/
 └── evaluation/               # scratch DeepEval output (disposable, gitignored)
 
 runs/<run_id>/
-├── manifest.json             # provenance — provenance.mdc
+├── manifest.json             # provenance — provenance.md
 └── eval_results.json         # the results a README number is quoted from (committed)
 ```
 
@@ -927,14 +927,14 @@ pre-commit hook (a hook that runs a backtest gets bypassed with `--no-verify`).
 
 Warehouse-side tests live in dbt, not in pytest: `unique` / `not_null` / `relationships` /
 `accepted_values`, **enforced contracts** on marts, **unit tests** on transformation logic,
-and **source freshness**. They run in `dbt build` in CI. See `dbt-sql.mdc`.
+and **source freshness**. They run in `dbt build` in CI. See `dbt-sql.md`.
 
 ---
 
 ## 🚀 CI Integration — blocking gate
 
 ```yaml
-# In GitHub Actions CI workflow (see project-scaffold.mdc for the full job)
+# In GitHub Actions CI workflow (see project-scaffold.md for the full job)
 - name: Run AI evaluation
   run: uv run deepeval test run tests/test_eval.py
   env:
@@ -958,7 +958,7 @@ and **source freshness**. They run in `dbt build` in CI. See `dbt-sql.mdc`.
   copied to `runs/<run_id>/eval_results.json` beside its manifest (logs are disposable,
   provenance is not)
 - README carries an evaluation-metrics table showing latest scores, in a 🧪 Evaluation
-  section **directly after ③ Architecture** per the README structure in `architecture-docs.mdc`
+  section **directly after ③ Architecture** per the README structure in `architecture-docs.md`
   (① Production names the blocking gates and links to it)
 
 ---
@@ -993,11 +993,11 @@ and **source freshness**. They run in `dbt build` in CI. See `dbt-sql.mdc`.
 > **Status: ACCEPTED (Nov 30 2026 — D8).** Collects the provenance patterns
 > the scopes require but no rule held: AFC #13 (cache + manifest), Crucible §12.1 (B)
 > (manifests, overfitting ledger, live reconciliation), PostCheck Week 7 (artifacts and
-> event log) and ADR-003 (content-hash intake). Split from `observability.mdc` so the
+> event log) and ADR-003 (content-hash intake). Split from `observability.md` so the
 > logging rule — loaded globally in OpenCode — stays lean.
 >
 > Verified Nov 30 2026 (Python 3.14, pydantic 2.12): the manifest module passes
-> `mypy --strict` and `ruff`; its test is in `testing-and-eval.mdc` § Provenance tests.
+> `mypy --strict` and `ruff`; its test is in `testing-and-eval.md` § Provenance tests.
 
 ---
 
@@ -1134,7 +1134,7 @@ The same `sha256` helpers give three production patterns from the scopes:
 - **LLM response cache (AFC):** key = `sha256_json({provider, model, params,
   prompt_sha256, input_sha256})` → `.cache/llm/<key>.json`. Same inputs → same key →
   byte-identical re-run at $0. `params` holds whatever sampling settings the provider
-  still accepts — Claude's API no longer takes `temperature` (`ai-sdk-patterns.mdc`), so
+  still accepts — Claude's API no longer takes `temperature` (`ai-sdk-patterns.md`), so
   for Claude the cache, not temperature 0, is the reproducibility control. The cache is
   gitignored; the published run's cache files ship as a release asset (AFC #19).
 - **Download cache (AFC):** keyed by the accession number, storing the bytes plus their
@@ -1154,7 +1154,7 @@ The same `sha256` helpers give three production patterns from the scopes:
 > below are the ones `learning_journey/foundations/dbt/market_rehearsal` already uses,
 > written down so every project inherits them.
 >
-> Python-side data rules live in `python-core.mdc`. Pipeline tests in `testing-and-eval.mdc`.
+> Python-side data rules live in `python-core.md`. Pipeline tests in `testing-and-eval.md`.
 
 ---
 
@@ -1262,7 +1262,7 @@ models:
 ## 🔁 Incremental models — idempotency is the contract
 
 - Every incremental model has a `unique_key` and is **safe to re-run** for the same window
-  — the same idempotency rule as retried writes (`observability.mdc`).
+  — the same idempotency rule as retried writes (`observability.md`).
 - Prefer `incremental_strategy: microbatch` for time-series facts (batched by
   `event_time`, retriable per batch). Otherwise use `merge` with the key.
 - A `--full-refresh` must give the same result as the incremental history. Prove it

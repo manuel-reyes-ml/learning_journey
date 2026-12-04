@@ -36,28 +36,23 @@ project_name/
 │   ├── hooks/guard.py            # ENFORCEMENT — blocks commit/push, .env reads, data/* writes
 │   ├── skills/<name>/SKILL.md    # thin stubs → .github/docs/prompts/commands/<name>.md
 │   ├── agents/                   # GENERATED — scripts/build_claude_agents.py
-│   ├── output-styles/learn.md    # GENERATED — Claude twin of learning-mode.mdc
+│   ├── output-styles/learn.md    # GENERATED — Claude twin of learning-mode.md
 │   └── rules/                    # GENERATED — scripts/build_claude_rules.py (ADR-0009)
-├── .cursor/
-│   ├── rules/                    # Glob-scoped rules — canonical SOURCE for .claude/rules/
-│   │   ├── python-core.mdc
-│   │   ├── observability.mdc
-│   │   ├── testing-and-eval.mdc
-│   │   ├── project-scaffold.mdc
-│   │   ├── architecture-docs.mdc
-│   │   ├── ai-sdk-patterns.mdc
-│   │   ├── streamlit-patterns.mdc
-│   │   ├── git-workflow.mdc
-│   │   └── learning-mode.mdc
-│   ├── commands/                 # commit-msg draft-issue eval labels pr-prep readme review task-brief test
-│   ├── hooks.json                # 🆕 editor hooks wiring
-│   └── hooks/                    # 🆕 format.sh
-├── .cursorignore                 # Excludes data/logs/venv from Cursor indexing
 ├── .github/
 │   ├── workflows/ci.yml
 │   ├── docs/
 │   │   ├── prompts/agents/       # 🆕 SHARED agent bodies (+ optional <n>.claude-delta.md)
 │   │   ├── prompts/commands/     # 🆕 SHARED command bodies — edit here, never in wrappers
+│   │   ├── prompts/rules/        # 🆕 Glob-scoped rules — canonical SOURCE (ADR-0013)
+│   │   │   ├── python-core.md    #   → .claude/rules/ (generated) and OpenCode
+│   │   │   ├── observability.md  #     `instructions` / agent bodies (generated)
+│   │   │   ├── testing-and-eval.md
+│   │   │   ├── project-scaffold.md
+│   │   │   ├── architecture-docs.md
+│   │   │   ├── ai-sdk-patterns.md
+│   │   │   ├── streamlit-patterns.md
+│   │   │   ├── git-workflow.md
+│   │   │   └── learning-mode.md
 │   │   └── templates/            # 🆕 README_template · MODEL_CARD · task_brief
 │   ├── scripts/                  # 🆕 *_context.sh — context loaders for commands/skills
 │   ├── plans/                    # 🆕 plan artifacts — the only planner write path (ADR-0004/0007)
@@ -65,8 +60,8 @@ project_name/
 │   └── pull_request_template.md
 ├── .pre-commit-config.yaml       # 🆕 gitleaks · ruff · uv-lock · hook-versions-check · claude-*-check · opencode-agents-check
 ├── .python-version               # 🆕 3.14 — written by `uv python pin 3.14`
-├── .env.example                  # committed, EMPTY values, APP_* keys only (see observability.mdc)
-├── .gitignore                    # see git-workflow.mdc + the harness block below
+├── .env.example                  # committed, EMPTY values, APP_* keys only (see observability.md)
+├── .gitignore                    # see git-workflow.md + the harness block below
 ├── docs/
 │   ├── adr/                      # 🆕 Architecture Decision Records (MADR or Nygard)
 │   │   ├── 0001-record-architecture-decisions.md
@@ -79,14 +74,14 @@ project_name/
 │   ├── config/
 │   │   ├── __init__.py
 │   │   └── settings.py           # pydantic-settings — the ONLY place env is read
-│   ├── cli.py                    # 🆕 the ONLY module that prints or exits — cli-patterns.mdc
+│   ├── cli.py                    # 🆕 the ONLY module that prints or exits — cli-patterns.md
 │   ├── errors.py                 # 🆕 ExitCode (sysexits) + AppError family
 │   ├── commands/                 # 🆕 one module per command, wired in [project.scripts]
 │   ├── observability/
 │   │   ├── __init__.py
 │   │   ├── logging_setup.py      # configure_logging(): Rich console · --log-file JSONL · LOG_FORMAT=json
 │   │   ├── redaction.py          # scrub() / redact_pii — every log sink AND every Rich print
-│   │   └── provenance.py         # run manifests + sha256 helpers (provenance.mdc)
+│   │   └── provenance.py         # run manifests + sha256 helpers (provenance.md)
 │   ├── core/
 │   │   ├── __init__.py
 │   │   └── processor.py
@@ -106,14 +101,15 @@ project_name/
 │   ├── integration/
 │   ├── test_eval.py              # DeepEval evaluation tests
 │   └── eval_dataset.json         # 30+ query-response pairs
-├── app/                          # Streamlit — imports from src/ (see streamlit-patterns.mdc)
+├── app/                          # Streamlit — imports from src/ (see streamlit-patterns.md)
 │   ├── main.py                   # entrypoint: st.navigation([...]) router
 │   └── views/                    # page scripts — NOT `pages/` (st.navigation ignores it and warns)
 ├── scripts/                      # One-off scripts (synthetic data, migrations)
 │   ├── build_claude_agents.py    # 🆕 generator — Claude subagents have no import mechanism
 │   ├── build_claude_rules.py     # 🆕 generator — .claude/rules/ does not expand @path
 │   ├── build_opencode_agents.py  # 🆕 generator — OpenCode 2.x does not expand {file:...} (ADR-0001 §14)
-│   └── check_hook_versions.py    # 🆕 read-only check — hook pins match uv.lock (C21 item 6)
+│   ├── check_hook_versions.py    # 🆕 read-only check — hook pins match uv.lock (C21 item 6)
+│   └── format_on_edit.py         # 🆕 OpenCode format-on-edit — runs the commit's ruff-format hook (ADR-0013)
 ├── data/
 │   ├── synthetic/                # ✅ In Git — demo data
 │   └── .gitkeep
@@ -138,7 +134,7 @@ touch src/py.typed
 
 ## 🤖 Agent Harness Layer (dual harness — CORRECTION 42)
 
-> Kept deliberately short: this rule loads in every Cursor and Claude Code session.
+> Kept deliberately short: this rule loads in every Claude Code and OpenCode session.
 > The reasoning lives in the ADRs, not here.
 
 - **One contract.** `AGENTS.md` is the behaviour source. `CLAUDE.md` = `@AGENTS.md` +
@@ -146,9 +142,9 @@ touch src/py.typed
   default (`claude-md-or-agents-md`): the load-both mode is expected to double-load
   `AGENTS.md` alongside the import — confirm with `/memory` before ever changing it.
 - **Generated ≠ edited.** `.claude/agents/`, `.claude/output-styles/` and `.claude/rules/`
-  are build outputs — edit the source (`.github/docs/prompts/agents/`, `.cursor/rules/`),
+  are build outputs — edit the source (`.github/docs/prompts/agents/`, `.github/docs/prompts/rules/`),
   then `make claude-gen`. Drift is blocked by pre-commit and re-checked in CI.
-  In `.opencode/agents/` only the body is generated (same prompts + `.cursor/rules/`);
+  In `.opencode/agents/` only the body is generated (same prompts + `.github/docs/prompts/rules/`);
   the frontmatter stays hand-edited. `make opencode-agents`; `make harness-gen` does both.
 - **Enforcement lives in config.** `.claude/settings.json` permissions + `hooks/guard.py`.
   Prose in `CLAUDE.md` or a rule is guidance, not a boundary (CORRECTION 39 §11).
@@ -289,7 +285,7 @@ filterwarnings = ["error::DeprecationWarning:src.*"]  # our own deprecations fai
 ```
 
 `--record-mode=none` makes any request without a cassette fail; `make record` re-records
-locally with `--record-mode=once` (a later flag wins). Details in `testing-and-eval.mdc`.
+locally with `--record-mode=once` (a later flag wins). Details in `testing-and-eval.md`.
 
 ### Pre-commit — CORRECTION 21 tiers
 
@@ -402,7 +398,7 @@ docker-run:          ## Run Docker container
 claude-agents:       ## Regenerate .claude/agents/ + output-styles/ from shared prompts
 	$(PYTHON) scripts/build_claude_agents.py
 
-claude-rules:        ## Regenerate .claude/rules/*.md from .cursor/rules/*.mdc
+claude-rules:        ## Regenerate .claude/rules/*.md from .github/docs/prompts/rules/*.md
 	$(PYTHON) scripts/build_claude_rules.py
 
 claude-gen: claude-agents claude-rules  ## Regenerate every Claude Code artifact
@@ -568,9 +564,9 @@ build/
 - Multi-stage builds for production (Stage 2+ optimization)
 - `--env-file .env` for API keys at runtime — never bake secrets into images. Note that
   `--env-file` injects real environment variables, where pydantic-settings' `extra="forbid"`
-  does **not** catch typos (it only checks `.env` *file* keys) — see `observability.mdc`
+  does **not** catch typos (it only checks `.env` *file* keys) — see `observability.md`
 - Docker also hosts **Structurizr local** (the vNext replacement for Structurizr Lite) for
-  local C4 rendering (see `architecture-docs.mdc`)
+  local C4 rendering (see `architecture-docs.md`)
 - The image carries **none** of the agent harness — it is development tooling, not runtime
 
 ### .gitignore — agent-harness entries
@@ -580,6 +576,10 @@ build/
 **/.claude/settings.local.json
 **/CLAUDE.local.md
 **/.claude/agent-memory-local/
+
+# Cursor — retired editor (ADR-0013). Rule sources live in .github/docs/prompts/rules/;
+# ignore any .cursor/ that an editor or an old checkout recreates.
+.cursor/
 ```
 
 ---
@@ -587,7 +587,7 @@ build/
 ## 🚀 CI Pipeline (GitHub Actions)
 
 Every project ships CI. The lint / type / test / eval sequence is **merge-blocking** via
-a repository ruleset (or classic branch protection) on `main` — see `git-workflow.mdc`.
+a repository ruleset (or classic branch protection) on `main` — see `git-workflow.md`.
 
 ```yaml
 # .github/workflows/ci.yml
@@ -662,7 +662,7 @@ jobs:
         env:
           # There is NO `DEEPEVAL_MODEL` variable — DeepEval ignores it and falls back to its
           # default judge. The judge is built explicitly in conftest.py from `settings`
-          # (testing-and-eval.mdc), so CI sets the two APP_ fields that settings reads.
+          # (testing-and-eval.md), so CI sets the two APP_ fields that settings reads.
           APP_EVAL_JUDGE_PROVIDER: ${{ vars.EVAL_JUDGE_PROVIDER }}   # e.g. anthropic
           APP_EVAL_JUDGE_MODEL: ${{ vars.EVAL_JUDGE_MODEL }}         # e.g. claude-sonnet-5-5
           APP_ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -686,10 +686,10 @@ jobs:
   no separate `uv python install` step.
 - Cache uv, not pip.
 - Harness drift (`make harness-check`) runs through the pre-commit step — no separate job.
-- The eval job is a gate, not a report. See `testing-and-eval.mdc`.
+- The eval job is a gate, not a report. See `testing-and-eval.md`.
 - **The LLM-judged gate runs in CI on synthetic data only**, the judge key a repository
   secret; real-data evals never run in CI. Without the key in CI, the gate runs via
-  `make eval` and the README says so. See `testing-and-eval.mdc`.
+  `make eval` and the README says so. See `testing-and-eval.md`.
 - **Proposed:** `zizmor` (workflow security audit) as a Tier A pre-commit hook, so CI
   inherits it (CORRECTION 21's hooks-⊂-CI rule).
 - **Python 3.15** shipped 9 Oct 2026. The floor stays 3.14 (C28). Add a non-blocking 3.15

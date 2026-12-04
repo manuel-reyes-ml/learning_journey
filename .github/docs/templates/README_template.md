@@ -187,21 +187,21 @@ docker build -t <repo> . && docker run --env-file .env <repo>
 
 ```
 <repo>/
-  AGENTS.md            # agent contract — single source (OpenCode · Cursor · Claude Code)
+  AGENTS.md            # agent contract — single source (OpenCode · Claude Code)
   CLAUDE.md            # @AGENTS.md import + Claude-only addenda
   opencode.jsonc       # OpenCode config (root, not .opencode/)
   architecture.dsl     # Structurizr C4 model — single source
-  .opencode/           # agents/ · commands/ — executor harness (OpenCode in Cursor);
+  .opencode/           # agents/ · commands/ — executor harness (OpenCode);
                        #   agent bodies GENERATED, frontmatter hand-edited
   .claude/             # planner/reviewer harness (Claude Code) — never writes data/
     settings.json      #   plan mode · deny list · PreToolUse hook
     hooks/guard.py     #   blocks commits/pushes, secrets, and any write under data/
     skills/            #   thin stubs → shared prompts
     agents/ rules/ output-styles/   # GENERATED — `make harness-gen`, never hand-edited
-  .cursor/             # rules/*.mdc (standards source) · commands/ · hooks/
   .github/
     workflows/ci.yml   # ruff · mypy · pytest · eval gate · pre-commit (incl. harness drift)
-    docs/prompts/      # shared prompt bodies — one body, many harness wrappers
+    docs/prompts/      # shared prompt bodies — one body, many harness wrappers;
+                       #   rules/*.md is the standards source (ADR-0013)
     docs/templates/    # README · MODEL_CARD · task brief
     scripts/           # context scripts for commands/skills
     plans/             # plan artifacts (the only path a planner may write)

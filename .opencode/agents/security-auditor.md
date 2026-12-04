@@ -36,9 +36,9 @@ permissions:
      Edit the frontmatter above freely; it is the source for this agent's settings.
      Edit the body at its sources, then run `make opencode-agents`:
        .github/docs/prompts/agents/security-auditor.opencode-delta.md
-       .cursor/rules/observability.mdc
-       .cursor/rules/ai-sdk-patterns.mdc
-       .cursor/rules/cli-patterns.mdc
+       .github/docs/prompts/rules/observability.md
+       .github/docs/prompts/rules/ai-sdk-patterns.md
+       .github/docs/prompts/rules/cli-patterns.md
        .github/docs/prompts/agents/security-auditor.md
      OpenCode 2.x does not expand {file:...} in agent files (ADR-0001 §14).
 -->
@@ -64,7 +64,7 @@ permissions:
 > and the old redaction processor let PII through in 5 of 7 probed paths.
 > **Nov 30 2026:** logging rebuilt on the `learning_journey` reference (Rich console +
 > JSONL file + `LOG_FORMAT=json`); `dict_tracebacks` (leaked locals) removed; Rich
-> tracebacks kept but drawn from a scrubbed trace; provenance moved to `provenance.mdc`.
+> tracebacks kept but drawn from a scrubbed trace; provenance moved to `provenance.md`.
 > Output decisions D9/D10 (Nov 30): success line green on stdout; coloured traceback
 > only with `--traceback`.
 
@@ -122,7 +122,7 @@ stamina owns the policy, build the client with `max_retries=0` and an explicit `
 - **Jitter is mandatory** — synchronized retries from parallel workers are a thundering
   herd that keeps a recovering service down.
 - **Deactivate globally in tests** (`stamina.set_active(False)`) so the suite doesn't
-  spend real seconds sleeping through backoffs. Fixture in `testing-and-eval.mdc`. To test
+  spend real seconds sleeping through backoffs. Fixture in `testing-and-eval.md`. To test
   the retry path itself, use `stamina.set_testing(True, attempts=N)`: no backoff, capped
   attempts, the predicate still runs.
 - **Retry logs carry the call's arguments.** stamina's structlog instrumentation logs
@@ -143,20 +143,20 @@ stamina owns the policy, build the client with `max_retries=0` and an explicit `
 > *our* processor chain. "Rendering within structlog" leaves third-party logs unformatted;
 > `python-json-logger` works but leaves the event dict to a formatter that silently drops
 > context and swallows exceptions. **Record this choice as an ADR** — see
-> `architecture-docs.mdc`.
+> `architecture-docs.md`.
 >
 > **Reference implementation:** `learning_journey/foundations/src/learning_journey/`
 > (`logging_setup.py`, `errors.py`, `cli.py`). The modules below are that design plus
 > three fixes found in the Nov 30 2026 review (value redaction in every sink, no Rich
 > traceback after redaction, one shared Rich console). The user-facing half (what Rich
-> prints, the error format, exit codes) is in **`cli-patterns.mdc`**.
+> prints, the error format, exit codes) is in **`cli-patterns.md`**.
 
 ### Where output goes
 
 | What | Stream | Who reads it | Produced by |
 |---|---|---|---|
-| The **result**: the green `[succeeded] …` line, or `--json` data | **stdout** | the person, or the next program in a pipe | `cli.out` (Rich) — `cli-patterns.mdc` |
-| **Messages**: progress, warnings, `error:` / `hint:`, the `--traceback` panel | **stderr** | the person at the terminal | `cli.err` (Rich) — `cli-patterns.mdc` |
+| The **result**: the green `[succeeded] …` line, or `--json` data | **stdout** | the person, or the next program in a pipe | `cli.out` (Rich) — `cli-patterns.md` |
+| **Messages**: progress, warnings, `error:` / `hint:`, the `--traceback` panel | **stderr** | the person at the terminal | `cli.err` (Rich) — `cli-patterns.md` |
 | **Console logs** (`-v` INFO, `-vv` DEBUG) | **stderr**, through the *same* Rich console | the person debugging | structlog → `RichConsoleHandler` |
 | **JSONL file** (`--log-file PATH`) | file, append, DEBUG and up | you later, DuckDB, `jq` | structlog → `FileHandler`, JSON |
 | **Container mode** (`LOG_FORMAT=json`) | stderr, one JSON object per line; Rich silenced | Docker / the collector | structlog → `StreamHandler`, JSON |
@@ -462,7 +462,7 @@ def configure_logging(
   `ValueError("bad row for 123-45-6789")` reached the screen). `scrubbed_traceback()`
   extracts Rich's `Trace` with `show_locals=False`, scrubs every exception message, note
   and syntax-error line (chained and grouped exceptions too), then renders it. The same
-  function draws the `--traceback` panel (`cli-patterns.mdc`).
+  function draws the `--traceback` panel (`cli-patterns.md`).
 - **Rich prints source lines; that is code, not data.** The traceback shows the code around
   each frame. Real identifiers never belong in source (synthetic-only + `gitleaks`); the
   scrub protects *runtime* values. Tests build their PII at runtime for that reason.
@@ -490,7 +490,7 @@ def configure_logging(
 > kwarg, nested dict, list, `%s` arg of a third-party logger, third-party `extra=`,
 > `warnings.warn`, exception message) × 3 sinks (Rich console, JSON stderr, JSONL file):
 > 0 leaks, 0 locals. `mypy --strict` and `ruff` (incl. `S`, `BLE`, `DTZ`) clean. The tests
-> are in `testing-and-eval.mdc`.
+> are in `testing-and-eval.md`.
 
 ### Querying the JSONL file
 
@@ -632,7 +632,7 @@ touching call sites:
 
 Operational logs (this file) are **disposable**. Run manifests, report headers, ledgers,
 append-only domain events and content-addressed caches are **durable evidence** — they
-live in `provenance.mdc`. Never put evidence in gitignored `logs/`.
+live in `provenance.md`. Never put evidence in gitignored `logs/`.
 
 ---
 
@@ -645,7 +645,7 @@ a single forgotten call site should never be able to leak participant data.
 
 **Layer 1 — `scrub()` at every output boundary** (above): last step of both log chains,
 and inside every Rich print helper (`print_error`, `print_summary`, report renderers —
-`cli-patterns.mdc`). Centralized, covers third-party libraries echoing prompts or request
+`cli-patterns.md`). Centralized, covers third-party libraries echoing prompts or request
 bodies. Rich prints do **not** pass through structlog, so the helpers must call it.
 
 **Layer 2 — `SecretStr` on every credential.** Pydantic masks the value in `repr()` and
@@ -660,7 +660,7 @@ def mask_ssn(ssn: str) -> str:
     return f"***-**-{ssn[-4:]}" if len(ssn) >= 4 else "***"
 ```
 
-> Layer 3 is distinct from the response-guardrail PII scan in `ai-sdk-patterns.mdc`,
+> Layer 3 is distinct from the response-guardrail PII scan in `ai-sdk-patterns.md`,
 > which runs on LLM output *before display*. Both exist deliberately; neither replaces
 > the other.
 
@@ -726,7 +726,7 @@ class Settings(BaseSettings):
 
     # Eval judge — read by tests/conftest.py, never by DeepEval's implicit defaults.
     # Claude generates, Azure OpenAI judges: both are cleared for real data, and the
-    # judge is not the generator's provider (testing-and-eval.mdc § judge policy).
+    # judge is not the generator's provider (testing-and-eval.md § judge policy).
     eval_judge_provider: Literal["anthropic", "azure_openai", "gemini"] = "azure_openai"
     eval_judge_model: str | None = None  # model name; required by the judge fixture
     eval_judge_deployment: str | None = None  # Azure deployment name
@@ -867,7 +867,7 @@ in ADRs, and in the README.
 Where a rule can decide, a rule decides. Arithmetic, date math, code lookups and
 exact-match reconciliation never go to a model: non-determinism in an arithmetic check
 is a defect, not a feature. Measure the split (the Layer-1 share) and report it. This is
-also what the README label means (`architecture-docs.mdc`): **AI-powered** when the model
+also what the README label means (`architecture-docs.md`): **AI-powered** when the model
 does the core job, **AI-assisted** when a deterministic core decides.
 
 ### 🔴 Crucible live-path invariant (non-negotiable)
@@ -971,7 +971,7 @@ BLOCKED_OPERATIONS = ["DELETE", "UPDATE", "INSERT", "DROP", "os.", "subprocess"]
 - PII scan runs on EVERY AI response before display — no exceptions
 - **No raw token streaming to a display.** A streamed response reaches the screen before
   the scan can run. Stream into a buffer, scan and validate, then render. If streaming UX
-  is required, scan per sentence and hold anything unscanned (see `streamlit-patterns.mdc`).
+  is required, scan per sentence and hold anything unscanned (see `streamlit-patterns.md`).
 - Query validation runs BEFORE sending to LLM — reject dangerous queries early
 - **Retrieved documents and tool outputs are untrusted input** (indirect prompt
   injection). They are data in a delimited block, never instructions. A tool result can
@@ -986,7 +986,7 @@ BLOCKED_OPERATIONS = ["DELETE", "UPDATE", "INSERT", "DROP", "os.", "subprocess"]
   Write the threat model down as an ADR, with the items not mitigated listed.
 
 > **This is Layer 3 of the defense-in-depth model** and is distinct from the log
-> redaction processor in `observability.mdc` (Layer 1). Both exist deliberately;
+> redaction processor in `observability.md` (Layer 1). Both exist deliberately;
 > neither replaces the other.
 
 > **Stage fit:** regex PII + keyword blocklists are the honest **Stage-1 baseline** — cheap,
@@ -1011,7 +1011,7 @@ structlog.contextvars.clear_contextvars()
 structlog.contextvars.bind_contextvars(query_id=query_id, provider=provider_name)
 
 # ✅ Log per-query metrics (provider/model come from config — never hardcoded).
-# Kwargs, not extra={} — see observability.mdc § Structured Logging.
+# Kwargs, not extra={} — see observability.md § Structured Logging.
 log.info(
     "ai_query_completed",
     model_requested=model_name,       # from settings, e.g. "claude-sonnet-5-5"
@@ -1049,7 +1049,7 @@ import stamina
 # anthropic 2.12). Never retry BadRequestError / AuthenticationError / ValidationError.
 TRANSIENT = (anthropic.RateLimitError, anthropic.APIConnectionError, anthropic.InternalServerError)
 
-# Built with max_retries=0 — stamina is the ONE retry layer (observability.mdc).
+# Built with max_retries=0 — stamina is the ONE retry layer (observability.md).
 @stamina.retry(on=TRANSIENT, attempts=3, timeout=60.0)
 def _call_provider(request_id: str, messages: list[dict]) -> anthropic.types.Message:
     ...
@@ -1077,7 +1077,7 @@ already-guarded message list, never a raw participant record.
 - **Record the exact model id per call** (`response.model`), not only the alias you asked
   for — aliases move to new snapshots. The run manifest's `models` map holds the same ids.
 - **Cost is a first-class metric, not a nice-to-have** — it feeds the README's ② Cost
-  section directly (see `architecture-docs.mdc`). Track cost-per-query from day one.
+  section directly (see `architecture-docs.md`). Track cost-per-query from day one.
 - Cost estimation uses published API pricing (update when rates change)
 - **Cost mechanisms worth naming in ② Cost:** prompt caching (a stable system prompt and
   context placed first; measured through the cache-token fields above), the Batch API for
@@ -1097,7 +1097,7 @@ API key to the `Authorization` header.
 
 - **"Temperature 0" is not a reproducibility control for Claude any more.** Determinism
   comes from the **content-addressed response cache** + the run manifest
-  (`provenance.mdc`): same inputs → same cache key → byte-identical replay.
+  (`provenance.md`): same inputs → same cache key → byte-identical replay.
 - Keep `temperature=0` only where the provider still accepts it (Gemini, OpenAI chat
   models). AFC's wording — "temperature 0 *where the provider supports it*" — is
   exactly right; put the provider's sampling settings into the cache key.
@@ -1229,7 +1229,7 @@ async def test_mcp_tool_is_read_only_and_returns_structured_content() -> None:
 - Async tests need `pytest-asyncio` with `asyncio_mode = "auto"` (and
   `asyncio_default_fixture_loop_scope = "function"`) in `[tool.pytest.ini_options]`.
 - **stdio servers must never write to stdout** — stdout *is* the protocol channel. Our
-  logging already goes to stderr (`observability.mdc`); never use `cli.out` or `print()`
+  logging already goes to stderr (`observability.md`); never use `cli.out` or `print()`
   in a server module.
 - Return ids, verdicts and versions — never participant fields. The same guardrails and
   `scrub()` apply to tool output as to any display boundary.
@@ -1316,7 +1316,7 @@ class AIProvider:
 > **D10** — errors always on **stderr**; the coloured traceback only with `--traceback`.
 > Codifies `learning_journey/foundations/src/learning_journey/` (`cli.py`, `errors.py`,
 > `scripts/load_market_seed.py`), with the fixes from the Nov 30 review.
-> The logging half (structlog, JSONL file, redaction) is `observability.mdc`.
+> The logging half (structlog, JSONL file, redaction) is `observability.md`.
 >
 > **Why Rich, and why this shape:** the tools people trust from the terminal print the
 > same way: a quiet success line with counts and elapsed time (dbt's `Completed
@@ -1326,7 +1326,7 @@ class AIProvider:
 > 15-second demo GIF.
 >
 > Verified Nov 30 2026: Python 3.14, rich 15.0, structlog 26.1. All modules below pass
-> `mypy --strict`, `ruff` (incl. `S`, `BLE`, `DTZ`) and the tests in `testing-and-eval.mdc`.
+> `mypy --strict`, `ruff` (incl. `S`, `BLE`, `DTZ`) and the tests in `testing-and-eval.md`.
 
 ---
 
@@ -1365,7 +1365,7 @@ src/
 ├── cli.py                    # out/err consoles · build_parser · print_error · print_summary · run()
 ├── errors.py                 # ExitCode · AppError family
 ├── observability/
-│   ├── logging_setup.py      # configure_logging() — observability.mdc
+│   ├── logging_setup.py      # configure_logging() — observability.md
 │   └── redaction.py          # scrub() / redact_pii — used by logs AND by cli.py
 └── commands/ (or scripts/)   # one module per command: library functions + main()
 ```
@@ -1597,7 +1597,7 @@ def run(
   writes stderr and is passed
   to `configure_logging(console=err)`, so console logs, `Progress` and messages share one
   Rich console — log lines print above a live bar instead of tearing it
-  (`observability.mdc`).
+  (`observability.md`).
 - **`Text.assemble`, never markup f-strings, for anything that contains data.** A message
   like `bad value [bold red]x[/] in column` or a path with `[1]` in it would be parsed as
   style tags and silently changed. `Text` pieces are printed literally (tested).
@@ -1782,14 +1782,14 @@ structlog's ANSI with `Text.from_ansi`, then the same rules apply):
 
 **CI:** Rich's docs recommend `TTY_COMPATIBLE=1` and `TTY_INTERACTIVE=0` for GitHub Actions
 — colour in the log viewer, no animation frames. Set them in the workflow `env:` block
-(`project-scaffold.mdc`). **Docker:** `ENV LOG_FORMAT=json`; Rich is then silent anyway.
+(`project-scaffold.md`). **Docker:** `ENV LOG_FORMAT=json`; Rich is then silent anyway.
 
 ---
 
 ## 🧪 Testing CLI output
 
 Assert on what a user and a script see — streams, exit codes, text — not on Rich
-internals. Full tests in `testing-and-eval.mdc` (§ CLI output contract). Minimum set:
+internals. Full tests in `testing-and-eval.md` (§ CLI output contract). Minimum set:
 
 - success → exactly one line on stdout, bold green, starting `[succeeded]`; stderr empty
   at default verbosity;

@@ -9,11 +9,11 @@ alwaysApply: false
 > **Status: ACCEPTED (Nov 30 2026 — D8).** Collects the provenance patterns
 > the scopes require but no rule held: AFC #13 (cache + manifest), Crucible §12.1 (B)
 > (manifests, overfitting ledger, live reconciliation), PostCheck Week 7 (artifacts and
-> event log) and ADR-003 (content-hash intake). Split from `observability.mdc` so the
+> event log) and ADR-003 (content-hash intake). Split from `observability.md` so the
 > logging rule — loaded globally in OpenCode — stays lean.
 >
 > Verified Nov 30 2026 (Python 3.14, pydantic 2.12): the manifest module passes
-> `mypy --strict` and `ruff`; its test is in `testing-and-eval.mdc` § Provenance tests.
+> `mypy --strict` and `ruff`; its test is in `testing-and-eval.md` § Provenance tests.
 
 ---
 
@@ -150,7 +150,7 @@ The same `sha256` helpers give three production patterns from the scopes:
 - **LLM response cache (AFC):** key = `sha256_json({provider, model, params,
   prompt_sha256, input_sha256})` → `.cache/llm/<key>.json`. Same inputs → same key →
   byte-identical re-run at $0. `params` holds whatever sampling settings the provider
-  still accepts — Claude's API no longer takes `temperature` (`ai-sdk-patterns.mdc`), so
+  still accepts — Claude's API no longer takes `temperature` (`ai-sdk-patterns.md`), so
   for Claude the cache, not temperature 0, is the reproducibility control. The cache is
   gitignored; the published run's cache files ship as a release asset (AFC #19).
 - **Download cache (AFC):** keyed by the accession number, storing the bytes plus their

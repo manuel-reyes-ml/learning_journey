@@ -30,7 +30,7 @@ permissions:
 <!-- GENERATED BODY — DO NOT EDIT BELOW THE FRONTMATTER.
      Edit the frontmatter above freely; it is the source for this agent's settings.
      Edit the body at its sources, then run `make opencode-agents`:
-       .cursor/rules/architecture-docs.mdc
+       .github/docs/prompts/rules/architecture-docs.md
        .github/docs/prompts/agents/docs-sync.md
      OpenCode 2.x does not expand {file:...} in agent files (ADR-0001 §14).
 -->
@@ -76,12 +76,12 @@ rejected alternative *is the content* — a decision with no alternative is just
 
 Standing examples from this portfolio:
 - `structlog` + `ProcessorFormatter` over the three other stdlib-integration
-  strategies (see `observability.mdc` for the reasoning to record)
+  strategies (see `observability.md` for the reasoning to record)
 - **Output channels:** console logs on stderr via Rich + opt-in JSONL file + explicit
   `LOG_FORMAT=json`, over "log to stdout" and "JSON when not a TTY" — the rejected
-  alternatives are in `observability.mdc`; `argparse` over Typer; the green success line
+  alternatives are in `observability.md`; `argparse` over Typer; the green success line
   on stdout (dbt) over stderr (uv), and the coloured traceback only behind `--traceback`
-  (`cli-patterns.mdc`, decisions D9/D10)
+  (`cli-patterns.md`, decisions D9/D10)
 - **Reproducibility without `temperature`:** content-addressed response cache + run
   manifest, since Claude's API 2026-10-21 removed sampling parameters
 - GraphRAG hybrid over pure-vector retrieval
@@ -100,7 +100,7 @@ Standing examples from this portfolio:
 - **dbt engine of record:** dbt v2 (built-in DuckDB) over dbt Core 1.12 + dbt-duckdb,
   behind the CORRECTION 66 probe — the DataVault engine ADR owes this amendment
 - **Agent/LLM threat model** once a project adds RAG, tools or autonomy — the OWASP items
-  mitigated and the ones accepted (`ai-sdk-patterns.mdc`)
+  mitigated and the ones accepted (`ai-sdk-patterns.md`)
 
 ### Minimal MADR skeleton (MADR 4.0)
 
@@ -178,7 +178,7 @@ docker run --rm -v "$PWD:/usr/local/structurizr" structurizr/structurizr:<pinned
   -output /usr/local/structurizr/docs/diagrams
 ```
 
-This is wired as `make diagrams` — see `project-scaffold.mdc`.
+This is wired as `make diagrams` — see `project-scaffold.md`.
 
 > **Tooling moved (late 2025 → 2026).** `structurizr-cli`, Structurizr Lite and the
 > on-premises build are **end-of-life**. They were replaced by one `structurizr` tool
@@ -329,19 +329,20 @@ exception: it compares these files with *each other*, never with code.
 - `.github/**` — PR/issue templates, workflows, scripts, and the **auto-generated**
   `.github/docs/project_labels.md`.
 - `.opencode/**` and `.claude/**` — harness command/agent definitions.
-- `.cursor/**` — Cursor rules (`.mdc`), which are standards the code follows.
+- `.github/docs/prompts/rules/` (inside `.github/**`) — the rule sources, which are
+  standards the code follows, not docs that describe it.
 
 `AGENTS.md` **is** in scope and is the highest-value file to audit: it is the
 behavioural contract loaded into every session in **both** harnesses, so drift there
 propagates twice over. Check especially that its stated standards (logging idiom, CLI
 output, packaging, stage context, eval thresholds and judge policy, privacy routing)
-match the `.cursor/rules/` set and the roadmap version.
+match the `.github/docs/prompts/rules/` set and the roadmap version.
 
 **Dual-harness drift — specific to this repo.** One source of truth, several generated
 or imported mirrors:
 - `CLAUDE.md` imports `AGENTS.md` (`@AGENTS.md`). Rule prose copied into `CLAUDE.md`
   instead of the import is ⚠️ **Stale** — the two harnesses will diverge.
-- `.claude/rules/*.md` are **generated full copies** of `.cursor/rules/*.mdc`
+- `.claude/rules/*.md` are **generated full copies** of `.github/docs/prompts/rules/*.md`
   (`scripts/build_claude_rules.py`), because `.claude/rules/` does not expand `@path`
   imports (ADR-0009). Full rule prose there is correct — never report it as drift.
   Drift is a copy that differs from its source, or a copy with no source:

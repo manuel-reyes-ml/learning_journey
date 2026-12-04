@@ -1,5 +1,5 @@
 <!-- GENERATED FILE — DO NOT EDIT.
-     Body:    .cursor/rules/architecture-docs.mdc
+     Body:    .github/docs/prompts/rules/architecture-docs.md
      Scoping: the `globs:` field in that file
      Rebuild: make claude-rules
 
@@ -48,12 +48,12 @@ rejected alternative *is the content* — a decision with no alternative is just
 
 Standing examples from this portfolio:
 - `structlog` + `ProcessorFormatter` over the three other stdlib-integration
-  strategies (see `observability.mdc` for the reasoning to record)
+  strategies (see `observability.md` for the reasoning to record)
 - **Output channels:** console logs on stderr via Rich + opt-in JSONL file + explicit
   `LOG_FORMAT=json`, over "log to stdout" and "JSON when not a TTY" — the rejected
-  alternatives are in `observability.mdc`; `argparse` over Typer; the green success line
+  alternatives are in `observability.md`; `argparse` over Typer; the green success line
   on stdout (dbt) over stderr (uv), and the coloured traceback only behind `--traceback`
-  (`cli-patterns.mdc`, decisions D9/D10)
+  (`cli-patterns.md`, decisions D9/D10)
 - **Reproducibility without `temperature`:** content-addressed response cache + run
   manifest, since Claude's API 2026-10-21 removed sampling parameters
 - GraphRAG hybrid over pure-vector retrieval
@@ -72,7 +72,7 @@ Standing examples from this portfolio:
 - **dbt engine of record:** dbt v2 (built-in DuckDB) over dbt Core 1.12 + dbt-duckdb,
   behind the CORRECTION 66 probe — the DataVault engine ADR owes this amendment
 - **Agent/LLM threat model** once a project adds RAG, tools or autonomy — the OWASP items
-  mitigated and the ones accepted (`ai-sdk-patterns.mdc`)
+  mitigated and the ones accepted (`ai-sdk-patterns.md`)
 
 ### Minimal MADR skeleton (MADR 4.0)
 
@@ -150,7 +150,7 @@ docker run --rm -v "$PWD:/usr/local/structurizr" structurizr/structurizr:<pinned
   -output /usr/local/structurizr/docs/diagrams
 ```
 
-This is wired as `make diagrams` — see `project-scaffold.mdc`.
+This is wired as `make diagrams` — see `project-scaffold.md`.
 
 > **Tooling moved (late 2025 → 2026).** `structurizr-cli`, Structurizr Lite and the
 > on-premises build are **end-of-life**. They were replaced by one `structurizr` tool

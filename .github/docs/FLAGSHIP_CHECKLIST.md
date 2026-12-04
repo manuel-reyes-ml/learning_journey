@@ -5,7 +5,7 @@
 > Synced to roadmap **v10.0**. Canonical copy lives at `.github/docs/FLAGSHIP_CHECKLIST.md`;
 > per-repo copies go to `docs/FLAGSHIP_CHECKLIST.md`. Check it before pinning the repo.
 >
-> **Standards source:** `AGENTS.md` (contract) + `.cursor/rules/` (detail). Where this checklist
+> **Standards source:** `AGENTS.md` (contract) + `.github/docs/prompts/rules/` (detail). Where this checklist
 > and a rule file disagree, the rule file wins and this file gets a correction.
 
 **Project:** `<name>`  ·  **Roadmap stage:** `[ ] 1 Internal AI Builder  [ ] 2 AI-Focused DE/AE  [ ] 3 Applied AI Eng / FDE`
@@ -42,7 +42,7 @@
 - [ ] `Dockerfile` builds and runs using **`uv sync --frozen`** for the dependency layer and
       **`uv sync --locked`** for the final sync — never `pip install`
 - [ ] `.env.example` present with **empty** values · `.env` gitignored
-- [ ] Agent harness committed — `AGENTS.md` · `CLAUDE.md` · `opencode.jsonc` · `.cursor/rules/` ·
+- [ ] Agent harness committed — `AGENTS.md` · `CLAUDE.md` · `opencode.jsonc` · `.github/docs/prompts/` ·
       `.claude/` · `.opencode/` — generated files current (`make harness-check`); no
       `settings.local.json` or `CLAUDE.local.md` committed
 - [ ] "No vibe coding": every line understood and reviewed before merge (incl. AI-suggested code)

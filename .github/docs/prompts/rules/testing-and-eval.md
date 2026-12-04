@@ -66,7 +66,7 @@ class TestFunctionName:
 ### DataFrame Testing
 
 Test with **the engine the function under test actually uses** — see the dataframe
-engine policy in `python-core.mdc`. Polars for pipeline code, pandas for the retained
+engine policy in `python-core.md`. Polars for pipeline code, pandas for the retained
 rendering and template boundaries.
 
 ```python
@@ -278,7 +278,7 @@ def test_logs_print_above_a_live_progress_bar() -> None:
 ### CLI output contract
 
 What the person and the next program see: streams, exit codes, text. Fixture sets
-`NO_COLOR` and a fixed width so assertions compare plain text. Rules: `cli-patterns.mdc`.
+`NO_COLOR` and a fixed width so assertions compare plain text. Rules: `cli-patterns.md`.
 
 ```python
 # tests/test_cli_output.py
@@ -529,7 +529,7 @@ def test_classify_packet_from_cassette(provider) -> None:
   header names filtered so older cassettes and other providers are covered.
 - Synthetic inputs only — a cassette stores the full request and response bodies.
 - `make record` (local, with keys) re-records; CI runs `uv run pytest --record-mode=none`.
-- The content-addressed LLM cache (`provenance.mdc`) is the run-level replay; cassettes
+- The content-addressed LLM cache (`provenance.md`) is the run-level replay; cassettes
   are the test-level replay. Both exist; neither replaces the other.
 
 ### Coverage floors
@@ -665,7 +665,7 @@ logs/
 └── evaluation/               # scratch DeepEval output (disposable, gitignored)
 
 runs/<run_id>/
-├── manifest.json             # provenance — provenance.mdc
+├── manifest.json             # provenance — provenance.md
 └── eval_results.json         # the results a README number is quoted from (committed)
 ```
 
@@ -895,14 +895,14 @@ pre-commit hook (a hook that runs a backtest gets bypassed with `--no-verify`).
 
 Warehouse-side tests live in dbt, not in pytest: `unique` / `not_null` / `relationships` /
 `accepted_values`, **enforced contracts** on marts, **unit tests** on transformation logic,
-and **source freshness**. They run in `dbt build` in CI. See `dbt-sql.mdc`.
+and **source freshness**. They run in `dbt build` in CI. See `dbt-sql.md`.
 
 ---
 
 ## 🚀 CI Integration — blocking gate
 
 ```yaml
-# In GitHub Actions CI workflow (see project-scaffold.mdc for the full job)
+# In GitHub Actions CI workflow (see project-scaffold.md for the full job)
 - name: Run AI evaluation
   run: uv run deepeval test run tests/test_eval.py
   env:
@@ -926,7 +926,7 @@ and **source freshness**. They run in `dbt build` in CI. See `dbt-sql.mdc`.
   copied to `runs/<run_id>/eval_results.json` beside its manifest (logs are disposable,
   provenance is not)
 - README carries an evaluation-metrics table showing latest scores, in a 🧪 Evaluation
-  section **directly after ③ Architecture** per the README structure in `architecture-docs.mdc`
+  section **directly after ③ Architecture** per the README structure in `architecture-docs.md`
   (① Production names the blocking gates and links to it)
 
 ---

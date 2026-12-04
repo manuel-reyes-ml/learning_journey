@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build `.claude/rules/*.md` from the canonical `.cursor/rules/*.mdc` bodies.
+"""Build `.claude/rules/*.md` from the canonical `.github/docs/prompts/rules/*.md` sources.
 
 WHY THIS SCRIPT EXISTS
 ----------------------
@@ -20,13 +20,19 @@ the same shape as `.claude/agents/` via `build_claude_agents.py`, and
 `architecture.dsl` -> Mermaid via `make diagrams`: one model source, rendered out to a
 committed artifact that is never hand-edited.
 
-  Rule body    ->  .cursor/rules/<name>.mdc        (edit this)
+  Rule body    ->  .github/docs/prompts/rules/<name>.md   (edit this)
   Scoping      ->  the `globs:` field in that file (edit this)
   Output       ->  .claude/rules/<name>.md         (never edit)
 
-Cursor's `globs:` becomes Claude Code's `paths:`. Cursor's `alwaysApply: true` has no
-`paths:` counterpart — a Claude rule with no `paths` field loads unconditionally, which
-is the same semantics, so the field is simply omitted for those files.
+The source frontmatter keeps the field names Cursor introduced (`description`, `globs`,
+`alwaysApply`); since ADR-0013 they are this repo's own schema, read only by this script
+and stripped by `build_opencode_agents.py`. `globs:` becomes Claude Code's `paths:`.
+`alwaysApply: true` has no `paths:` counterpart — a Claude rule with no `paths` field
+loads unconditionally, which is the same semantics, so the field is simply omitted.
+
+The sources moved out of `.cursor/rules/*.mdc` when Cursor was retired (ADR-0013,
+CORRECTION 69). `.cursor/` is gitignored now, so a rule edited there by habit would be
+ignored without a word; `retired_sources()` turns that into an error instead.
 
 Usage:
     python3 scripts/build_claude_rules.py            # write the files
@@ -53,12 +59,14 @@ from typing import Final
 # =====================================================
 
 ROOT: Final[Path] = Path(__file__).resolve().parents[1]
-SOURCE_DIR: Final[Path] = ROOT / ".cursor" / "rules"
+SOURCE_DIR: Final[Path] = ROOT / ".github" / "docs" / "prompts" / "rules"
+# Where the sources lived until ADR-0013. Checked only to refuse a stale copy.
+RETIRED_DIR: Final[Path] = ROOT / ".cursor" / "rules"
 OUTPUT_DIR: Final[Path] = ROOT / ".claude" / "rules"
 
 # Rule files that are deliberately NOT mirrored into Claude Code.
 #
-# learning-mode: the `learn` output style Reads `.cursor/rules/learning-mode.mdc` at
+# learning-mode: the `learn` output style Reads `.github/docs/prompts/rules/learning-mode.md` at
 # session start (its claude-delta says so; build_claude_agents.py does not inline it).
 # Mirroring it here would load it into every session as well, since it has no globs.
 #
@@ -68,7 +76,7 @@ EXCLUDE: frozenset[str] = frozenset({"learning-mode"})
 
 BANNER: str = (
     "<!-- GENERATED FILE — DO NOT EDIT.\n"
-    "     Body:    .cursor/rules/{name}.mdc\n"
+    "     Body:    .github/docs/prompts/rules/{name}.md\n"
     "     Scoping: the `globs:` field in that file\n"
     "     Rebuild: make claude-rules\n"
     "\n"
@@ -100,7 +108,7 @@ def _unquote(value: str) -> str:
 
 
 def split_frontmatter(text: str, source: Path) -> tuple[str, str]:
-    """Split a `.mdc` file into its YAML frontmatter and its body.
+    """Split a rule source into its YAML frontmatter and its body.
 
     Parameters
     ----------
@@ -133,11 +141,11 @@ def split_frontmatter(text: str, source: Path) -> tuple[str, str]:
 
 
 def parse_globs(frontmatter: str, source: Path) -> tuple[list[str], bool]:
-    """Read the `globs:` and `alwaysApply:` fields out of Cursor frontmatter.
+    """Read the `globs:` and `alwaysApply:` fields out of a rule's frontmatter.
 
     Deliberately a small hand parser rather than PyYAML: this runs in pre-commit,
     where a third-party import would be one more thing that can break the commit
-    path. Cursor frontmatter is flat and covers only the three forms below.
+    path. The frontmatter is flat and covers only the three forms below.
 
     Supported `globs:` forms::
 
@@ -205,12 +213,12 @@ def parse_globs(frontmatter: str, source: Path) -> tuple[list[str], bool]:
 
 
 def render(source: Path) -> str:
-    """Render one `.mdc` source file into its `.claude/rules/` output text.
+    """Render one rule source file into its `.claude/rules/` output text.
 
     Parameters
     ----------
     source : Path
-        Path to a `.cursor/rules/<name>.mdc` file.
+        Path to a `.github/docs/prompts/rules/<name>.md` file.
 
     Returns
     -------
@@ -234,7 +242,7 @@ def render(source: Path) -> str:
     parts: list[str] = []
 
     # alwaysApply rules get no `paths` field: a Claude rule without one loads
-    # unconditionally, which is exactly what alwaysApply means in Cursor.
+    # unconditionally, which is exactly what alwaysApply means in the source.
     if globs and not always_apply:
         rendered = "\n".join(f'  - "{glob}"' for glob in globs)
         parts.append(f"---\npaths:\n{rendered}\n---\n\n")
@@ -253,10 +261,21 @@ def render(source: Path) -> str:
 
 
 def sources() -> list[Path]:
-    """Return the `.mdc` files to mirror, sorted, with EXCLUDE applied."""
+    """Return the rule sources to mirror, sorted, with EXCLUDE applied."""
     if not SOURCE_DIR.is_dir():
         raise RuleError(f"{SOURCE_DIR} does not exist")
-    return [p for p in sorted(SOURCE_DIR.glob("*.mdc")) if p.stem not in EXCLUDE]
+    return [p for p in sorted(SOURCE_DIR.glob("*.md")) if p.stem not in EXCLUDE]
+
+
+def retired_sources() -> list[Path]:
+    """Return rule files still sitting in the retired `.cursor/rules/` location.
+
+    `.cursor/` is gitignored since ADR-0013, so an edit made there out of habit is
+    never committed and never rebuilt. Reporting it is the only way it gets noticed.
+    """
+    if not RETIRED_DIR.is_dir():
+        return []
+    return sorted(RETIRED_DIR.glob("*.mdc"))
 
 
 def orphans(expected: set[Path]) -> list[Path]:
@@ -303,7 +322,17 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     if not source_files:
-        print(f"ERROR: no .mdc files found in {SOURCE_DIR}", file=sys.stderr)
+        print(f"ERROR: no rule files found in {SOURCE_DIR}", file=sys.stderr)
+        return 1
+
+    if stale_copies := retired_sources():
+        print(
+            f"ERROR: rule files in the retired {RETIRED_DIR.relative_to(ROOT)}/ "
+            f"(ADR-0013). Edit {SOURCE_DIR.relative_to(ROOT)}/ instead, then delete these:",
+            file=sys.stderr,
+        )
+        for path in stale_copies:
+            print(f"  {path.relative_to(ROOT)}", file=sys.stderr)
         return 1
 
     # Render everything before writing anything: a malformed source must not leave
@@ -344,7 +373,7 @@ def main(argv: list[str] | None = None) -> int:
             # A generated rule whose source is gone still loads into every Claude
             # Code session, so this is a failure rather than a warning.
             print(
-                "ORPHANED - generated rule files with no .mdc source. Delete them:",
+                "ORPHANED - generated rule files with no source. Delete them:",
                 file=sys.stderr,
             )
             for orphan_path in left_over:
@@ -362,7 +391,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if left_over:
         print(
-            "WARNING: generated rule files with no matching .mdc source "
+            "WARNING: generated rule files with no matching source "
             "(delete them by hand if the source was removed):",
             file=sys.stderr,
         )
