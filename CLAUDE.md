@@ -96,7 +96,7 @@ A path-scoped rule in `.claude/rules/` loads only when the agent **opens** a mat
 file, so an audit that reads a `git diff` may load none. That is why
 `security-auditor`, `eval-guardian` and `pattern-scout` Read their rule files at the
 start (see their `*.claude-delta.md`), the `learn` style Reads
-`.cursor/rules/learning-mode.mdc`, and `/review` Reads the rules whose globs match the
+`.github/docs/prompts/rules/learning-mode.md`, and `/review` Reads the rules whose globs match the
 changed files.
 
 ### Session hygiene
