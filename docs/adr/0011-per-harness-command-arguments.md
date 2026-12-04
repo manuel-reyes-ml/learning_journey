@@ -1,6 +1,6 @@
 # ADR-0011 — Command stubs use expansion-free shell; the Issue number reaches `/task-brief` through its context script
 
-- **Status:** Proposed — recorded retroactively
+- **Status:** Accepted (2026-12-01) — recorded retroactively
 - **Date:** 2026-12-01 (decision taken and implemented 2026-11-19)
 - **Deciders:** Manuel Reyes
 - **Related:** ADR-0003 (command context loading), ADR-0005 (command shell trust boundary),
