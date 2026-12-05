@@ -5,6 +5,9 @@
 - **Deciders:** Manuel Reyes
 - **Related:** ADR-0003 (command context loading), ADR-0007 (per-harness mechanisms)
 
+> **Amended by ADR-0013 (2026-12-04):** the source moved from `.cursor/rules/<name>.mdc` to
+> `.github/docs/prompts/rules/<name>.md`. The generation mechanism below is unchanged.
+
 > **Numbering note:** ADR-0007 is still contested between subagent routing and the
 > local-planner fitness record, and 0007 was issued against that unresolved chain.
 > Confirm with `ls docs/adr` before committing this as 0008.
