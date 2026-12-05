@@ -1,5 +1,7 @@
 # Google AI Studio & Gemini API — Setup, Keys & Configuration Reference
 
+> ⚠️ **Superseded in part — December 2026 (CORRECTION 67/68 · ADR-0010/0012).** Local models are no longer used by the agent harnesses, and project code no longer routes real data to them; passages below that route real or proprietary data to Ollama / LM Studio, or keep regulated work off Claude Code, are historical. Current rules — agents: **Claude models for all data, including real data; OpenCode Go models for code and synthetic data only**. Project code: **real data to the Claude API or Azure OpenAI only; every other provider, synthetic data only.**
+
 **Focus:** Creating and using **two Gemini API keys** — a **FREE key** (Flash models, prototyping/public scaffolding) and a **PAID key** (higher limits, Pro models, data-not-trained) — via **Google AI Studio**, wired into a provider-agnostic, privacy-first Python stack (`google-genai`, Pydantic, OpenCode/OpenRouter routing).
 **Compiled:** July 2026 · Aligned to a Cursor-primary, `google-genai`-SDK, "Anthropic-primary / Gemini-fallback", privacy-routed, "no vibe coding" workflow.
 **Version:** 1.1 (July 8, 2026)
