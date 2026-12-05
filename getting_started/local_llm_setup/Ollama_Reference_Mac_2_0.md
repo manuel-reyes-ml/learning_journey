@@ -1,5 +1,7 @@
 # Ollama — Install, Use & Configuration Reference (Mac Apple Silicon)
 
+> ⚠️ **Retired — December 2026 (CORRECTION 67/68 · ADR-0010/0012).** Local models are no longer used by the agent harnesses, and project code no longer routes real data to them. This guide is kept for reference only. Current rules — agents: **Claude models for all data, including real data; OpenCode Go models for code and synthetic data only**. Project code: **real data to the Claude API or Azure OpenAI only; every other provider, synthetic data only.**
+
 **Focus:** Running local LLMs on an Apple-Silicon Mac (M-series), with config, model management, and integration into your stack (AnythingLLM, OpenCode, Python).
 **Compiled:** June 2026 · Sized for a **Mac Mini M4 16GB** primary + MacBook Air M2 secondary.
 **Version:** 2.0 (June 29, 2026)
