@@ -1,5 +1,7 @@
 # OpenCode Go — Account Setup & Configuration Guide
 
+> ⚠️ **Superseded in part — December 2026 (CORRECTION 67/68 · ADR-0010/0012).** Local models are no longer used by the agent harnesses, and project code no longer routes real data to them; passages below that route real or proprietary data to Ollama / LM Studio, or keep regulated work off Claude Code, are historical. Current rules — agents: **Claude models for all data, including real data; OpenCode Go models for code and synthetic data only**. Project code: **real data to the Claude API or Azure OpenAI only; every other provider, synthetic data only.**
+
 **Purpose:** Create an OpenCode Go subscription and wire it into OpenCode as a provider.
 **Audience:** Anyone running OpenCode; written for a Cursor + local-Ollama workflow but provider setup is universal.
 **Verified against:** `opencode.ai/docs/go` (page last updated **16 Aug 2026**)
