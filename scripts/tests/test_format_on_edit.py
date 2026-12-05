@@ -1,4 +1,4 @@
-""" """
+"""Tests for scripts/format_on_edit.py — the OpenCode format-on-edit wrapper."""
 
 from __future__ import annotations
 
