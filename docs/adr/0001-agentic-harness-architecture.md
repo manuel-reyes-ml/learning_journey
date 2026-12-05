@@ -5,6 +5,9 @@
 > **Amended by ADR-0010 (2026-12-01):** the local-model routing in §2, §5, §6 and §9 is
 > retired — local models were removed in Nov 2026 — and the data boundary is redrawn there.
 
+> **Amended by ADR-0013 (2026-12-04):** Cursor is retired. The rule sources that §3 and §11
+> call `.cursor/rules/*.mdc` now live in `.github/docs/prompts/rules/*.md`.
+
 **Roadmap:** v10.0, CORRECTIONS 39–41 · **Deciders:** Manuel Reyes
 **Review gate:** one full billing cycle (see §8)
 
