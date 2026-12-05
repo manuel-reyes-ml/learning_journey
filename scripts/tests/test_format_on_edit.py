@@ -12,20 +12,55 @@ import pytest
 SCRIPT: Final[Path] = Path(__file__).resolve().parents[1] / "format_on_edit.py"
 
 
+# A normal import format_on_edit only works if the file is on sys.path or inside a package. scripts/
+# is neither, so the code does by hand the three steps that import normally does for you:
+# 1)FIND -> 2)CREATE -> 3)EXECUTE
 def _load() -> ModuleType:
-    # scripts/ is not a package, so load the module from its path.
+    # 1) This makes a ModuleSpec, which is a description of the module: its name ("format_on_edit"),
+    #    where it lives (SCRIPT), and which loader can read it (SourceFileLoader for a .py file).
+    #    Nothing runs yet. Python just looks at the path.
     spec = importlib.util.spec_from_file_location("format_on_edit", SCRIPT)
+
+    # Guard. spec_from_file_location returns None when it can't tell what kind of file it was given,
+    # for example a file without a .py extension. The assert fails early with a clear error instead
+    # of a confusing AttributeError later. It also tells the type checker that spec isn't None.
     assert spec and spec.loader
+
+    # 2) This makes an empty module object, an instance of types.ModuleType. It has __name__,
+    #    __file__ and __spec__ set, but none of your functions yet. Its namespace
+    #    (module.__dict__) is almost empty.
     module = importlib.util.module_from_spec(spec)
+
+    # 3) The loader reads the source, compiles it, and runs the whole file top to bottom using
+    #    module.__dict__ as its global namespace. Every def, class, constant or import at the top
+    #    level of the file becomes a key in that dict. This is the step that fills in the module.
     spec.loader.exec_module(module)
+
     return module
 
 
+# Now fmt is a fully loaded module, just as if you had written import format_on_edit as fmt.
+# Large projects use the same four lines.
+# __name__ is "format_on_edit", not "__main__". Any if __name__ == "__main__": block in the
+# script won't run. That's what you want in a test: you get the functions without
+# launching the CLI.
 fmt = _load()
+
+# A module is an object, and its attributes are stored in a plain dict:
+# fmt.__dict__.keys()    # dict_keys(['__name__', '__file__', ..., 'main', 'run_ruff', ...])
+# fmt.run_ruff           # looks up fmt.__dict__['run_ruff']
+# getattr(fmt, "run_ruff")  # same thing
 
 
 def test_repo_relative_turns_an_absolute_path_into_the_hook_form(tmp_path: Path) -> None:
     target = tmp_path / "scripts" / "x.py"
+
+    # When exec_module ran def run_ruff(...), it stored that function in fmt.__dict__.
+    # So fmt.run_ruff is a regular attribute lookup. No special mechanism is involved.
+    #
+    # It feels dynamic for one reason: VS Code and Pylance read your code without running it.
+    # They can't follow exec_module, so fmt shows up as a plain ModuleType with no autocomplete,
+    # and its attributes are typed as Any. Python doesn't care either way.
     assert fmt.repo_relative(str(target), root=tmp_path) == "scripts/x.py"
 
 
