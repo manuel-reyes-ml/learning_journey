@@ -1,5 +1,7 @@
 # OpenCode — Commands, Tips & Configuration Reference
 
+> ⚠️ **Superseded in part — December 2026 (CORRECTION 67/68 · ADR-0010/0012).** Local models are no longer used by the agent harnesses, and project code no longer routes real data to them; passages below that route real or proprietary data to Ollama / LM Studio, or keep regulated work off Claude Code, are historical. Current rules — agents: **Claude models for all data, including real data; OpenCode Go models for code and synthetic data only**. Project code: **real data to the Claude API or Azure OpenAI only; every other provider, synthetic data only.**
+
 **Focus:** Using OpenCode inside **Cursor** (as the integrated-terminal extension), with model-agnostic providers (local Ollama + OpenRouter).
 **Compiled:** June 2026 · Last verified August 2026 · Aligned to a Cursor-primary, learning-while-building, "no vibe coding" workflow.
 **Version:** 1.2 (August 17, 2026)
