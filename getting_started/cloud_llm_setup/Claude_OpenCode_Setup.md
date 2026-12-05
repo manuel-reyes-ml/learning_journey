@@ -240,8 +240,8 @@ shared file isn't being pulled in — see Troubleshooting.
 Nothing else. Both tools pick it up immediately.
 
 **To change what an agent says** → edit `.github/docs/prompts/agents/<name>.md`, then
-run `make claude-agents`. OpenCode picks it up immediately; the command updates Claude's
-copy.
+run `make harness-gen`. It rebuilds Claude's copy and the body of OpenCode's;
+`make harness-check` confirms nothing is stale.
 
 **To change an agent's permissions or model** → edit the `AGENTS` table near the top of
 `scripts/build_claude_agents.py`, then `make claude-agents`.
@@ -252,14 +252,18 @@ overwrites whatever you typed there.
 
 ### The one rule you must not break
 
-**Do not open the proprietary 1099 / DataVault production repo in Claude Code.**
+**Claude for all data and code, including real data; OpenCode for code and synthetic
+data only — never real data** (CORRECTION 67 · ADR-0010). That is the agents' rule;
+project code has its own (CORRECTION 68 · ADR-0012).
 
-Claude Code can only talk to Anthropic's servers. There is no local-model option — no
-Ollama, nothing. Your regulated work stays on OpenCode with the local model, exactly as
-it is now. Claude Code is for the **public, synthetic-data-only** flagship repos.
+Claude Code may read real data in the proprietary repository — read-only, with
+Daybright's approval — once model training is off in the Claude privacy settings and the
+feedback / error-report flags in `.claude/settings.json` are set. Findings carry masked
+values, and task briefs carry none, because OpenCode reads the brief. Public flagship
+repos stay synthetic-only.
 
-`guard.py` blocks reads under `data/raw/`, `data/processed/`, `data/outputs/` and any
-`.env` file as a backstop, but the real control is not opening the repo there at all.
+`guard.py` blocks any `.env` read and any write under `data/raw/`, `data/processed/` and
+`data/outputs/`; `opencode.jsonc` denies OpenCode every read of those folders.
 
 ---
 
