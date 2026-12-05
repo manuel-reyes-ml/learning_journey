@@ -1,5 +1,7 @@
 # OpenCode Setup — Install & Usage
 
+> ⚠️ **Superseded in part — December 2026 (CORRECTION 67/68 · ADR-0010/0012).** Local models are no longer used by the agent harnesses, and project code no longer routes real data to them; passages below that route real or proprietary data to Ollama / LM Studio, or keep regulated work off Claude Code, are historical. Current rules — agents: **Claude models for all data, including real data; OpenCode Go models for code and synthetic data only**. Project code: **real data to the Claude API or Azure OpenAI only; every other provider, synthetic data only.**
+
 Scaffold for using OpenCode inside Cursor with local Ollama (planning/private) +
 a cloud build provider — **OpenCode Go** (flat $10/mo) or **OpenRouter** (metered).
 Aligned to roadmap v10.0, Stage 1. Verified against opencode.ai/docs (Aug 2026).
@@ -86,6 +88,12 @@ If Plan-mode tool calls misbehave on the 9B, raise Ollama context (start 16k):
 
 **Markdown file (preferred — modular, like your .mdc):**
 create `.opencode/agents/<name>.md`; the filename becomes the agent name.
+
+> **In `learning_journey`:** create the file with its frontmatter only, then let the
+> generator write the body — OpenCode 2.x does not expand `{file:...}` in agent files.
+> Put the instructions in `.github/docs/prompts/agents/<name>.md`, add the agent and its
+> rules to the `RULES` table in `scripts/build_opencode_agents.py`, and run
+> `make opencode-agents`. See ADR-001 §14 row 8.
 
 ```markdown
 ---
