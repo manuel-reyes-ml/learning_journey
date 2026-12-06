@@ -1,7 +1,7 @@
 ---
 description: Reviews documentation against the actual codebase to find drift, including ADRs, C4 diagrams and README structure. Read-only. Invoke with @docs-sync.
 mode: subagent
-model: opencode-go/minimax-m3#thinking
+model: opencode-go/minimax-m4#xhigh
 # OpenCode 2.x format. LAST matching rule wins.
 permissions:
   - { action: edit, resource: "*", effect: deny }
