@@ -6,7 +6,7 @@ mode: subagent
 # which keep data 30–55 days. MiniMax M3 since D1 (Dec 1 2026): 0-day row, the
 # largest Go allowance, same model as the docs agents. It replaced GLM-5.2, which
 # is still served but no longer listed in that table (retention undocumented).
-model: opencode-go/minimax-m3#thinking
+model: opencode-go/kimi-k3.1-pro#high
 # OpenCode 2.x format. LAST matching rule wins.
 # temperature removed: V2 no longer sends agent-level temperature to the model.
 permissions:
