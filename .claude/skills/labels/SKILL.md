@@ -3,8 +3,8 @@ name: labels
 description: Create or update the standard GitHub label taxonomy for a repo and regenerate the label reference. WRITES TO GITHUB.
 argument-hint: "[owner/repo — optional, defaults to current]"
 allowed-tools: Read, Grep, Glob, Bash(cat:*), Bash(bash .github/scripts/labels_run.sh:*), Bash(gh label list:*), Bash(gh repo view:*)
-model: sonnet
-effort: low
+model: haiku
+effort: medium
 disable-model-invocation: true
 ---
 
