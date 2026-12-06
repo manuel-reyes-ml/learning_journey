@@ -4,7 +4,7 @@ description: Run the pytest suite and interpret the results, flagging fixture an
 argument-hint: "[optional]"
 allowed-tools: Read, Grep, Glob, Bash(cat:*), Bash(bash .github/scripts/test_context.sh:*), Bash(uv run pytest:*)
 model: sonnet
-effort: xhigh
+effort: high
 context: fork
 agent: Plan
 background: false
