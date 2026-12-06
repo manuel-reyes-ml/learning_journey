@@ -4,7 +4,7 @@ description: Audits for hardcoded secrets, exposed PII, unsafe logging and confi
 data-boundary violations. Read-only. Use before staging any change on finance-adjacent work.
 tools: Read, Grep, Glob, Bash
 disallowedTools: Edit, Write, NotebookEdit, WebFetch, WebSearch
-model: sonnet
+model: opus
 effort: high
 permissionMode: plan
 ---
