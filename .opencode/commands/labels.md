@@ -1,7 +1,7 @@
 ---
 description: Create or update the standard GitHub label taxonomy for a repo and regenerate the label reference. WRITES TO GITHUB.
 agent: plan-cloud
-model: opencode-go/minimax-m3#thinking
+model: opencode-go/glm-5.3-flash#high
 subagent: true
 ---
 
