@@ -48,7 +48,9 @@
   // Primary agents use this unless they override it. MiniMax M4 sits on the Go
   // $15 tier (Console, Dec 5 2026), and plan-cloud, build and build-gated run it
   // too, so they share one scarce slice of the Go pool (see the provider table
-  // below). Titles and the helpers run GLM-5.3 ($200 tier) to spare it.
+  // below). Titles run GLM-5.3-Flash ($60 tier) and the helpers GLM-5.3 ($200
+  // tier) to spare it. Variants (Dec 5): default #high; plan-cloud, build and
+  // build-gated #xhigh.
   //
   // ⚠ V2 MODEL RULE — the FOOTER is the truth, not this file. A session stores
   // its model separately from its agent. A model you pick by hand (/models, F2)
@@ -125,36 +127,54 @@
     // $60 / $100 / $200. Checked Dec 5, 2026 on the Console Go page (Go plan, not
     // Go Plus). The page gives requests per 5 h; per month = 5x that (the 5-hour
     // window is 20% of the month). Planning numbers only (/hr assumes ~108 hr/mo):
-    //   glm-5.3          $200  ~2,640 req/5 h  ~13,200 req/mo  (~122/hr) <- largest here
-    //   deepseek-v4-pro  $15   ~1,040 req/5 h  ~ 5,200 req/mo  (~48/hr)
-    //   minimax-m4       $15   ~  790 req/5 h  ~ 3,950 req/mo  (~37/hr)  <- default
-    //   kimi-k3.1-pro    $60   ~  588 req/5 h  ~ 2,940 req/mo  (~27/hr)  was $15/~735
-    //   glm-5.4          $15   ~  198 req/5 h  ~   990 req/mo  (~9/hr)   <- scarcest
+    //   deepseek-v4.1-flash  $100  ~43,300 req/5 h  ~216,500 req/mo  (~2,005/hr) <- cheapest per request
+    //   glm-5.3-flash        $60   ~ 6,320 req/5 h  ~ 31,600 req/mo  (~293/hr)
+    //   glm-5.3              $200  ~ 2,640 req/5 h  ~ 13,200 req/mo  (~122/hr)
+    //   minimax-m4           $15   ~   790 req/5 h  ~  3,950 req/mo  (~37/hr)   <- default
+    //   kimi-k3.1-pro        $60   ~   588 req/5 h  ~  2,940 req/mo  (~27/hr)   <- scarcest; was $15/~735
     //   (glm-5.2 is gone from the Console limits table; minimax-m3 is still on Go at
     //    $60 / ~3,210 req/5 h but is no longer configured here.)
+    //
+    // RETIRED Dec 5, 2026 (LLM benchmark comparison v5.0 — AA Intelligence Index
+    // v5.0.2 + Terminal-Bench 4.1 + Console requests/5 h; each is beaten on ALL
+    // three by a model that stays):
+    //   glm-5.4          by minimax-m4: Index 42 vs 47, TB 4.1 46.5% vs 56.1%,
+    //                    198 vs 790 req/5 h
+    //   deepseek-v4-pro  by glm-5.3: Index 23 vs 32, TB 4.1 14.1% vs 40.9%,
+    //                    1,040 vs 2,640 req/5 h
+    //   Falsifier: re-add either one if AA rescores it above the model that beats it.
+    //   Before deleting, check no Markdown agent or command still pins either slug
+    //   (grep .opencode/ for "glm-5.4" and "deepseek-v4-pro").
     //
     // VERIFIED (was the open question): ONE SHARED allowance — the Console now says
     // "All Go models draw on the same limits". A model's monthly limit is how much
     // of the pool it would use if used alone, so each $1 of list-price usage costs
-    // 1/limit of the month: ~6.7% on a $15 model (m4, glm-5.4, deepseek-v4-pro),
-    // ~1.7% on kimi-k3.1-pro ($60), ~0.5% on glm-5.3 ($200). Windows: 20% of the
-    // pool per 5 h, 50% per week (resets Mon 00:00 UTC). Limits change often —
-    // re-check the Console before relying on these numbers.
+    // 1/limit of the month: ~6.7% on minimax-m4 ($15), ~1.7% on kimi-k3.1-pro and
+    // glm-5.3-flash ($60), ~1.0% on deepseek-v4.1-flash ($100), ~0.5% on glm-5.3
+    // ($200). The req/5 h column already folds in each model's token price, so it
+    // is the per-request cost to compare. Windows: 20% of the pool per 5 h, 50% per
+    // week (resets Mon 00:00 UTC). Limits change often — re-check the Console
+    // before relying on these numbers.
     "opencode-go": {
       "models": {
         // Names show what each model runs and its Go tier. Assignments made in THIS
-        // file: m4 = default, plan-cloud, build, build-gated · glm-5.3 = title,
-        // general, explore · kimi = plan-cloud-hard, build-hard. The learn / docs /
-        // security-auditor / review labels come from the Markdown agents and
+        // file: m4 = default, plan-cloud, build, build-gated · kimi = plan-cloud-hard,
+        // build-hard · glm-5.3 = general, explore · glm-5.3-flash = title ·
+        // deepseek-v4.1-flash = no standing assignment (F2 / bulk read-only). The
+        // docs / security-auditor / review labels come from the Markdown agents and
         // commands (.opencode/agents/*.md, frontmatter `model:`) — keep them in step.
-        // All five have 0-day retention on the Go privacy table (Dec 5); DeepSeek V4
-        // Pro's needs Region = Global in Settings › Privacy (ZDR valid to Dec 31 2026).
-        // glm-5.2 removed: no longer in the Console limits table or the privacy table.
-        "minimax-m4":      { "name": "MiniMax M4 (DEFAULT · plan · build · build-gated · docs · security-auditor) [Go $15]" },
-        "kimi-k3.1-pro":   { "name": "Kimi K3.1 Pro (plan-cloud-hard · build-hard · review) [Go $60]" },
-        "glm-5.3":         { "name": "GLM-5.3 (title · general · explore · F2 fallback when a window blocks) [Go $200]" },
-        "glm-5.4":         { "name": "GLM-5.4 (learn · F2 plan alt) [Go $15 · scarcest]" },
-        "deepseek-v4-pro": { "name": "DeepSeek V4 Pro (F2 build alt) [Go $15]" }
+        // ⚠ `learn` was labelled glm-5.4, now retired: re-point learn.md (v5.0
+        // recommends minimax-m4#xhigh; alternative glm-5.3).
+        // All five have 0-day retention on the Go privacy table (Dec 5). DeepSeek
+        // V4.1 Flash needs Region = Global in Settings › Privacy, and DeepSeek's ZDR
+        // agreement on Go is renewed monthly (valid through Dec 31 2026, Go docs).
+        // Model IDs confirmed on the Console API tab (Dec 5): `deepseek-v4.1-flash`
+        // serves the 1017 snapshot (AA's "DeepSeek V4.1 Flash 1017").
+        "minimax-m4":          { "name": "MiniMax M4 (DEFAULT · plan · build · build-gated · docs · security-auditor) [Go $15]" },
+        "kimi-k3.1-pro":       { "name": "Kimi K3.1 Pro (plan-cloud-hard · build-hard · review) [Go $60 · scarcest]" },
+        "glm-5.3":             { "name": "GLM-5.3 (general · explore · F2 fallback when a window blocks) [Go $200]" },
+        "glm-5.3-flash":       { "name": "GLM-5.3-Flash (title · F2 cheap mechanical work) [Go $60]" },
+        "deepseek-v4.1-flash": { "name": "DeepSeek V4.1 Flash 1017 (F2 bulk read-only · cheapest per request) [Go $100]" }
       }
     },
 
@@ -164,24 +184,27 @@
     // the same slug can serve differently. Expect minor output drift, not a bug.
     //
     // Mirrors the five Go models one for one (Dec 5, 2026), so every F2 switch has
-    // a twin. Removed: z-ai/glm-5.2 and minimax/minimax-m3 (their Go twins left this
-    // config), plus qwen/qwen3.7-max and deepseek/deepseek-v4-flash (no Go twin).
+    // a twin. Removed: z-ai/glm-5.4 and deepseek/deepseek-v4-pro (Go twins retired
+    // Dec 5, see above); earlier z-ai/glm-5.2 and minimax/minimax-m3 (their Go twins
+    // left this config), plus qwen/qwen3.7-max and deepseek/deepseek-v4-flash (no
+    // Go twin). The DeepSeek slug pins the 1017 snapshot to match Go; OpenRouter's
+    // plain `deepseek/deepseek-v4.1-flash` can serve a different snapshot.
     // OpenRouter bills per token, so overflow cost follows list price, not Go tier.
     // List prices per 1M tokens, input / output (Dec 5; OpenRouter can route
     // cheaper or dearer providers):
-    //   minimax/minimax-m4        $0.80 / $3.10
-    //   deepseek/deepseek-v4-pro  $0.66 / $1.98 off-peak, $1.32 / $3.96 peak
-    //                             (DeepSeek peak = 01-04 and 06-10 UTC, Mon-Fri)
-    //   z-ai/glm-5.3              $1.40 / $4.40
-    //   z-ai/glm-5.4              $1.40 / $4.40 at Z.ai ($1.20 / $4.00 cheapest route)
-    //   moonshotai/kimi-k3.1-pro  $2.00 / $10.00  <- dearest overflow; ration it
+    //   deepseek/deepseek-v4.1-flash-1017  $0.15 / $0.60 off-peak, $0.30 / $1.20 peak
+    //                                      (DeepSeek peak = 01-04 and 06-10 UTC, Mon-Fri)
+    //   z-ai/glm-5.3-flash                 $0.15 / $0.50
+    //   minimax/minimax-m4                 $0.80 / $3.10
+    //   z-ai/glm-5.3                       $1.40 / $4.40
+    //   moonshotai/kimi-k3.1-pro           $2.00 / $10.00  <- dearest overflow; ration it
     "openrouter": {
       "models": {
-        "minimax/minimax-m4":       { "name": "MiniMax M4 (overflow · default plan/build twin)" },
-        "moonshotai/kimi-k3.1-pro": { "name": "Kimi K3.1 Pro (overflow · hard plan/build · review twin)" },
-        "z-ai/glm-5.3":             { "name": "GLM-5.3 (overflow · title · helpers · fallback twin)" },
-        "z-ai/glm-5.4":             { "name": "GLM-5.4 (overflow · learn · plan alt twin)" },
-        "deepseek/deepseek-v4-pro": { "name": "DeepSeek V4 Pro (overflow · build alt twin)" }
+        "minimax/minimax-m4":                { "name": "MiniMax M4 (overflow · default plan/build twin)" },
+        "moonshotai/kimi-k3.1-pro":          { "name": "Kimi K3.1 Pro (overflow · hard plan/build · review twin)" },
+        "z-ai/glm-5.3":                      { "name": "GLM-5.3 (overflow · helpers · fallback twin)" },
+        "z-ai/glm-5.3-flash":                { "name": "GLM-5.3-Flash (overflow · title · mechanical twin)" },
+        "deepseek/deepseek-v4.1-flash-1017": { "name": "DeepSeek V4.1 Flash 1017 (overflow · bulk read-only twin)" }
       }
     }
   },
@@ -190,9 +213,11 @@
   "agents": {
     // === TITLE — hidden system agent; replaces V1 `small_model` =============
     // Writes session titles. It used to be pinned local so titles never left the
-    // machine; it is now cloud. GLM-5.3 (Dec 5 2026): on the $200 Go tier it has
-    // the largest allowance here, and each dollar of title calls spends ~13x less
-    // of the shared pool than it would on MiniMax M4 ($15 tier).
+    // machine; it is now cloud. GLM-5.3-Flash (Dec 5 2026): titles are trivial, and
+    // on the $60 Go tier it gets ~6,320 req/5 h — ~2.4x GLM-5.3's and ~8x M4's — with
+    // 0-day retention. AA v5.0.2 28 / Terminal-Bench 4.1 32.8% is more than a title
+    // needs. (deepseek-v4.1-flash is cheaper still per request, but needs Region =
+    // Global and a monthly-renewed ZDR, so it stays off this always-on path.)
     "title": { "model": "opencode-go/glm-5.3-flash" },
 
     // === HELPER SUBAGENTS — built-in, model pinned ===========================
@@ -203,8 +228,10 @@
     // and (2) `build` (MiniMax M4) and `build-hard` (Kimi) delegate to the SAME
     // helpers, so the trial below compares the main model only. Both run GLM-5.3
     // (Dec 5 2026): the $200 tier keeps helper fan-out off M4's $15 slice of the
-    // pool. No variant suffix: M4's `#thinking` is not assumed to exist for
-    // glm-5.3 — check `/models` and add one only if Go lists it.
+    // pool. Variants: `general` #high, `explore` #max — confirm both appear for
+    // glm-5.3 in `/models`; if one does not, the suffix is not valid for this model.
+    // ALTERNATIVE for `explore` (v5.0): deepseek-v4.1-flash — same AA Index (32) at
+    // ~16x the requests per 5 h; explore reads, it does not drive a terminal.
     "general": { "model": "opencode-go/glm-5.3#high" },
     "explore": { "model": "opencode-go/glm-5.3#max" },
 
@@ -221,14 +248,17 @@
     // WHY MINIMAX M4: plan output is the architecture every later build depends
     // on, and a bad plan propagates silently where a bad diff does not, so spend
     // reasoning quality. Artificial Analysis (Dec 5, 2026): Intelligence Index
-    // v5.0.2 M4 47 vs GLM-5.4 42 vs GLM-5.3 32; Terminal-Bench 4.1 M4 56.1%.
+    // v5.0.2 M4 47 vs GLM-5.4 42 (retired Dec 5) vs GLM-5.3 32; Terminal-Bench 4.1
+    // M4 56.1%. Runs #xhigh here.
     // Volume is low (~80-120 calls/mo at 25 hr/wk), well inside M4's $15 tier
     // (~3,950 req/mo if used alone) — but plan-cloud shares that tier with build
     // and build-gated, so watch the Console. Its `explore` helper runs GLM-5.3.
     //
-    // NOT DeepSeek V4 Pro: AA v5.0.2 23 / Terminal-Bench 4.1 14.1%, and it can
-    // look frozen in Plan mode (reasoning-MoE + ai-sdk thinking-stream). That is
-    // not a hang, but it is a poor fit for an interactive planning loop.
+    // NOT DeepSeek: V4 Pro (retired Dec 5) scored AA v5.0.2 23 / Terminal-Bench 4.1
+    // 14.1% and could look frozen in Plan mode (reasoning-MoE + ai-sdk
+    // thinking-stream) — not a hang, but a poor fit for an interactive planning
+    // loop. V4.1 Flash (32 / 32.3%) is 15 Index points below M4 and untested here
+    // for the same stream behaviour; keep it to bulk read-only work.
     "plan-cloud": {
       "mode": "primary",
       "description": "Default planner. Read-only against all source; may write only the Gate 1 task brief under .github/plans/. Synthetic/public repos only.",
@@ -267,9 +297,11 @@
     // Kimi K3.1 Pro: AA Intelligence Index v5.0.2 47 (top open-weight model, tied
     // with MiniMax M4), Terminal-Bench 4.1 68.2% — #1 of every model AA runs,
     // paid or open (Dec 5, 2026). Go $60 tier as of Dec 5 (was $15, ~735
-    // req/mo on Nov 18): ~588 req/5 h, ~2,940 req/mo if used alone. No longer the scarcest
-    // model here (glm-5.4 is), but it shares that tier with `build-hard` and is the
-    // dearest per token ($2 / $10), so it is still worth it ONLY for genuinely hard calls:
+    // req/mo on Nov 18): ~588 req/5 h, ~2,940 req/mo if used alone. With glm-5.4
+    // retired (Dec 5) it is again the scarcest model here by requests — though only
+    // ~1.34x M4's allowance per request (588 vs 790). It shares that tier with
+    // `build-hard` and is the dearest per token ($2 / $10), so keep it for
+    // genuinely hard calls:
     //   - ADR-worthy decisions where a real rejected alternative is the content
     //   - cross-cutting architecture (ingestion topology, eval-gate design)
     //   - anything you expect to defend in an interview
@@ -297,29 +329,31 @@
     // === BUILD — built-in, overridden =======================================
     // BUILD LADDER (F2 / /models to switch mid-session) — Dec 5 2026 (supersedes
     // the D1 ladder of Dec 1). AA = Intelligence Index v5.0.2 / Terminal-Bench 4.1:
-    //   1. opencode-go/minimax-m4       DEFAULT — `build` and `build-gated` (#thinking).
-    //                                   Go $15, ~790 req/5 h. AA 47 / 56.1%.
-    //   2. opencode-go/kimi-k3.1-pro    HARD BUILD — the `build-hard` agent below
-    //                                   (#high). Go $60, ~588 req/5 h. AA 47 / 68.2%.
-    //   3. opencode-go/glm-5.3          FALLBACK — Go $200, ~2,640 req/5 h: the largest
-    //                                   allowance here, so F2 to it when a window
-    //                                   blocks. AA 32 / 40.9%; strong in long agentic
-    //                                   sessions (Bito 20-turn 74.0%). Also runs
-    //                                   `title`, `general` and `explore`.
-    //   4. opencode-go/glm-5.4          ALT — Go $15, ~198 req/5 h (scarcest).
-    //                                   AA 42 / 46.5%.
-    //   5. opencode-go/deepseek-v4-pro  ALT — V4 Pro 0813, MIT. Go $15, ~1,040 req/5 h.
-    //                                   AA 23 / 14.1% — weakest here on hard terminal
-    //                                   work. AA v5 cost per task $0.85 (high) /
-    //                                   $1.77 (max).
+    //   1. opencode-go/minimax-m4           DEFAULT — `build` and `build-gated` (#xhigh).
+    //                                       Go $15, ~790 req/5 h. AA 47 / 56.1%.
+    //   2. opencode-go/kimi-k3.1-pro        HARD BUILD — the `build-hard` agent below
+    //                                       (#high). Go $60, ~588 req/5 h. AA 47 / 68.2%.
+    //   3. opencode-go/glm-5.3              FALLBACK — Go $200, ~2,640 req/5 h: the best
+    //                                       TB 4.1 among the allowance-cheap models, so
+    //                                       F2 to it when a window blocks. AA 32 / 40.9%;
+    //                                       strong in long agentic sessions (Bito
+    //                                       20-turn 74.0%). Also runs `general` and
+    //                                       `explore`.
+    //   4. opencode-go/glm-5.3-flash        CHEAP — Go $60, ~6,320 req/5 h. AA 28 / 32.8%.
+    //                                       Mechanical edits; also runs `title`.
+    //   5. opencode-go/deepseek-v4.1-flash  BULK, read-only — V4.1 Flash 1017, MIT. Go
+    //                                       $100, ~43,300 req/5 h: cheapest per request
+    //                                       here. AA 32 / 32.3%. Not for builds (lower
+    //                                       TB 4.1 than glm-5.3); needs Region = Global.
+    //   RETIRED Dec 5: glm-5.4 and deepseek-v4-pro (see the provider block).
     //   overflow: same slugs under openrouter/* (metered — see the price list there).
     //
     // ⚠ ALLOWANCE: `build`, `build-gated` and `plan-cloud` draw on MiniMax M4's $15
     // tier of the ONE shared Go pool (~3,950 req/mo if M4 were used alone): each $1
     // of M4 usage spends ~6.7% of the month, against ~0.5% on glm-5.3 — which is
-    // why `title` and the helpers moved to glm-5.3 (Dec 5). Check Go usage % on the
-    // Console after the first week; if a 5-hour window blocks, F2 to glm-5.3 or the
-    // OpenRouter slug.
+    // why `title` (glm-5.3-flash) and the helpers (glm-5.3) run off M4 (Dec 5).
+    // Check Go usage % on the Console after the first week; if a 5-hour window
+    // blocks, F2 to glm-5.3 or the OpenRouter slug.
     "build": {
       "model": "opencode-go/minimax-m4#xhigh",
       "permissions": [
