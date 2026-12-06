@@ -1,7 +1,7 @@
 ---
 description: Generate a complete Agent Task Brief for a GitHub Issue number — Gate 1, no implementation.
 agent: plan-cloud
-model: opencode-go/minimax-m3#thinking
+model: opencode-go/kimi-k3.1-pro#high
 ---
 
 <!-- Two level-1 bang-backtick lines only. Shell lives in .github/scripts/task_brief_context.sh; the body at
