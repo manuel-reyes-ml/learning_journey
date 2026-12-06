@@ -109,7 +109,7 @@ The writable counterpart to docs-sync.
 tools: Read, Grep, Glob, Bash, Edit, Write
 disallowedTools: WebFetch, WebSearch
 model: sonnet
-effort: xhigh
+effort: medium
 hooks:
   PreToolUse:
     - matcher: "*"
