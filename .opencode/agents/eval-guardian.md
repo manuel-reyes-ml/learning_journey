@@ -3,7 +3,7 @@ description: Runs the AI evaluation suite and reports scores vs thresholds — R
 mode: subagent
 # Kimi K3.1 Pro: strongest open model on Go, but the scarcest ($15 limit,
 # ~735 requests/month). Keep eval runs batched.
-model: opencode-go/kimi-k3.1-pro#high
+model: opencode-go/minimax-m4#xhigh
 # OpenCode 2.x format. LAST matching rule wins.
 # temperature removed: V2 no longer sends agent-level temperature to the model.
 # Score determinism comes from deepeval's own settings, not the agent.
