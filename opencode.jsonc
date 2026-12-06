@@ -193,7 +193,7 @@
     // machine; it is now cloud. GLM-5.3 (Dec 5 2026): on the $200 Go tier it has
     // the largest allowance here, and each dollar of title calls spends ~13x less
     // of the shared pool than it would on MiniMax M4 ($15 tier).
-    "title": { "model": "opencode-go/glm-5.3" },
+    "title": { "model": "opencode-go/glm-5.3-flash" },
 
     // === HELPER SUBAGENTS — built-in, model pinned ===========================
     // A subagent with no model of its own INHERITS its parent's model. Pinning
@@ -206,7 +206,7 @@
     // pool. No variant suffix: M4's `#thinking` is not assumed to exist for
     // glm-5.3 — check `/models` and add one only if Go lists it.
     "general": { "model": "opencode-go/glm-5.3#high" },
-    "explore": { "model": "opencode-go/glm-5.3#high" },
+    "explore": { "model": "opencode-go/glm-5.3#max" },
 
     // === PLAN — built-in, DISABLED =========================================
     // The built-in `plan` was the local-only privacy boundary. With local
