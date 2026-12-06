@@ -232,8 +232,8 @@
     // glm-5.3 in `/models`; if one does not, the suffix is not valid for this model.
     // ALTERNATIVE for `explore` (v5.0): deepseek-v4.1-flash — same AA Index (32) at
     // ~16x the requests per 5 h; explore reads, it does not drive a terminal.
-    "general": { "model": "opencode-go/glm-5.3#high" },
-    "explore": { "model": "opencode-go/glm-5.3#max" },
+    "general": { "model": "opencode-go/glm-5.3#max" },
+    "explore": { "model": "opencode-go/glm-5.3#high" },
 
     // === PLAN — built-in, DISABLED =========================================
     // The built-in `plan` was the local-only privacy boundary. With local
