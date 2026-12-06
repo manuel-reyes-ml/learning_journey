@@ -1,7 +1,7 @@
 ---
 description: Generate a conventional-commits message for the currently staged changes. Does not commit.
 agent: plan-cloud               # permissions from plan-cloud
-model: opencode-go/minimax-m3#thinking   # but run on M3
+model: opencode-go/glm-5.3-flash#high  # but run on different model
 subagent: true                   # V2: verify it stays out of your context
 ---
 
