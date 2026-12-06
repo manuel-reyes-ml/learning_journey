@@ -4,8 +4,8 @@ description: Reviews documentation against the actual codebase to find drift, in
 C4 diagrams and README structure. Read-only, reports but never edits.
 tools: Read, Grep, Glob, Bash
 disallowedTools: Edit, Write, NotebookEdit, WebFetch, WebSearch
-model: sonnet
-effort: xhigh
+model: opus
+effort: high
 permissionMode: plan
 ---
 <!-- GENERATED FILE — DO NOT EDIT.
