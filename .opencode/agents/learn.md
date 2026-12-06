@@ -1,7 +1,7 @@
 ---
 description: Teaching pair-programmer. Explains concepts, patterns, and tradeoffs without writing code. Switch to with Tab when you want to learn, not build.
 mode: primary
-model: opencode-go/glm-5.2#high
+model: opencode-go/minimax-m4#xhigh
 # OpenCode 2.x format. LAST matching rule wins.
 # temperature removed: V2 no longer sends agent-level temperature to the model.
 permissions:
