@@ -1,7 +1,7 @@
 ---
 description: Updates documentation files directly (markdown, README, CHANGELOG, docs/). Edits docs ONLY, never code, never ADRs, never generated diagrams. The writable counterpart to docs-sync. Invoke with @docs-fix.
 mode: subagent
-model: opencode-go/minimax-m3#thinking
+model: opencode-go/glm-5.3#max
 # OpenCode 2.x format. Rules are evaluated in order and the LAST match wins:
 # broad deny first, then allow exceptions, then hard denies last.
 # Path rules are written twice (relative and */absolute) so they hold however
