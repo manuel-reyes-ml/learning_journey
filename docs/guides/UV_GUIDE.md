@@ -11,6 +11,9 @@ Companion: [`DEPENDENCY_UPDATE_GUIDE.md`](DEPENDENCY_UPDATE_GUIDE.md) — once a
 repo is set up, the routine for keeping `uv.lock`, version ranges and hook pins
 current.
 
+Companion: [`DBT_GUIDE.md`](DBT_GUIDE.md) — adding a dbt project to a uv repo:
+dbt is installed and pinned through uv.
+
 ---
 
 ## Contents
@@ -51,6 +54,11 @@ This distinction decides where every tool goes.
   pandas, pydantic, pytest.
 - **Applications** — you *run* them, your code never imports them → installed
   globally with `uv tool install`. pre-commit, gitleaks, uv itself.
+- **Pinned applications** — you run them, but their exact version is part of
+  the project's contract, because two versions give different output → a
+  dependency group, so `uv.lock` pins one version for CI, Make and the editor
+  alike. ruff (`dev`), dbt (a `dbt` group folded into `dev`; see
+  [`DBT_GUIDE.md` §7](DBT_GUIDE.md#7-path-a--a-new-dbt-project-in-a-new-repo)).
 
 `uv tool install` never touches `pyproject.toml` or `uv.lock`, so it never
 requires a re-lock.
@@ -582,6 +590,11 @@ For a workspace: `uv sync --all-packages --all-groups --locked`, and one
   maintainer publishes them — `setup-uv` doesn't.
 - **The `lint` job runs pre-commit itself**, so CI is a superset of your local
   hooks by construction.
+- **Hosts beyond PyPI.** `uv sync --locked` also builds packages that download
+  their real payload at install time. dbt fetches its engine from
+  `public.cdn.getdbt.com`, checked against sha256 hashes inside the package.
+  Locked-down runners and Docker builds need that host allowed. Docker images
+  also need a glibc base: dbt ships no musl/Alpine wheels.
 
 ---
 
@@ -746,6 +759,11 @@ source ~/.zshrc
 
 Single quotes in the `echo` so `$HOME` resolves at shell startup. Restart
 Cursor fully afterward.
+
+**`uv add dbt` / `uv sync` fails here even though uv itself works.** The `dbt`
+package's build step downloads the engine with the *project's* Python
+(`urllib`), not uv's TLS stack. Same fix as the python.org case above (roadmap
+CORRECTION 66 §6). Never `--frozen`, and never disable verification.
 
 ### A dependency jumped a major version and broke things
 
