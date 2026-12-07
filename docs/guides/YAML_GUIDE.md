@@ -14,6 +14,8 @@ Companions:
 - [`PRE_COMMIT_GUIDE.md` §4](PRE_COMMIT_GUIDE.md#4-the-standard-config) — the
   `check-yaml` hook already in the standard config, and where a `yamllint` hook
   would go ([§10](#10-linting--check-yaml-vs-yamllint) below).
+- [`DBT_GUIDE.md`](DBT_GUIDE.md) — dbt's config files are YAML with Jinja
+  inside ([§7](#jinja-inside-yaml-dbt)).
 
 ---
 
@@ -67,7 +69,7 @@ exchanging data*. Since YAML 1.2, any valid JSON is also valid YAML.
 | `.github/workflows/*.yml` | GitHub Actions | Now — the CI gate in every repo |
 | `.github/ISSUE_TEMPLATE/*.yml`, `.github/dependabot.yml` | GitHub | Now |
 | `compose.yaml` (legacy name `docker-compose.yml`) | Docker Compose | Containerization module · Structurizr Lite · local Postgres for DataVault |
-| `dbt_project.yml`, `models/**/*.yml` | dbt | DataVault dbt slice — the narrow-search trigger (CORRECTION 54) |
+| `dbt_project.yml`, `profiles.yml`, `packages.yml` + `package-lock.yml`, `models/**/*.yml` | dbt, with its own parser in v2. It's stricter than PyYAML: a config path that matches no models is an error | Now: `market_rehearsal`. Next: the DataVault dbt slice, the narrow-search trigger (CORRECTION 54). See [`DBT_GUIDE.md`](DBT_GUIDE.md) |
 | `docker-compose.yaml` for local Airflow | Docker Compose | Stage 2 orchestration (Airflow DAGs themselves are Python) |
 | Kubernetes manifests, Helm `values.yaml` | kubectl / Helm | Stage 2 (Docker & Kubernetes) |
 | Pipeline config your own code reads | `yaml.safe_load` + Pydantic | AFC ticker lists, plan-rule tables, eval configs |
@@ -95,8 +97,18 @@ uv add ruamel.yaml
 
 **Editor.**
 - **VS Code:** install the Red Hat *YAML* extension (`redhat.vscode-yaml`). It
-  validates GitHub workflows, Compose files and dbt YAML against their published
-  JSON Schemas as you type.
+  validates GitHub workflows and Compose files against their published JSON
+  Schemas as you type.
+  - **Disable it in repos with a dbt project.** It flags valid dbt keys such as
+    `static_analysis` as errors, and dbt recommends disabling it while you use
+    the dbt extension. Use *Disable (Workspace)* so it stays on in your other
+    repos. The dbt extension validates dbt YAML, and `check-yaml` / `yamllint`
+    still cover the workflow files in that repo
+    ([`DBT_GUIDE.md` §3](DBT_GUIDE.md#3-one-time-machine-setup)).
+  - **Its formatter wraps long flow mappings** (`- { a: 1, b: 2, … }`) over
+    several lines, and `yamllint` rejects that layout
+    ([§11](#wrong-indentation-expected-12-but-found-14-in-a-flow-mapping)).
+    Write long rows as block mappings instead.
 - **nano:** add these lines to `~/.nanorc` so Tab inserts spaces and new lines
   keep their indent:
   ```
@@ -140,9 +152,11 @@ stripped: |-          # `-` drops the final newline
 Loaded result:
 
 ```python
-{'literal': 'line one\nline two\n',
- 'folded': 'line one line two\n',
- 'stripped': 'no trailing newline'}
+{
+    "literal": "line one\nline two\n",
+    "folded": "line one line two\n",
+    "stripped": "no trailing newline",
+}
 ```
 
 Use `|` for SQL, shell scripts and the `run:` steps in GitHub Actions. Use `>`
@@ -195,8 +209,10 @@ This spelled-out form means exactly the same thing:
 In Python:
 
 ```python
-[{"name": "apple",  "color": "red",    "weight": "100g"},
- {"name": "orange", "color": "orange", "weight": "90g"}]
+[
+    {"name": "apple", "color": "red", "weight": "100g"},
+    {"name": "orange", "color": "orange", "weight": "90g"},
+]
 ```
 
 ### Exercise — dictionary → array
@@ -230,10 +246,12 @@ Three changes:
 In Python, it's **a dict whose value is a list of dicts**:
 
 ```python
-{"employees": [
-    {"name": "john",  "gender": "male",   "age": 24},
-    {"name": "sarah", "gender": "female", "age": 28},
-]}
+{
+    "employees": [
+        {"name": "john", "gender": "male", "age": 24},
+        {"name": "sarah", "gender": "female", "age": 28},
+    ]
+}
 ```
 
 JSON APIs return the same shape, and it loads directly into a table:
@@ -254,7 +272,7 @@ from pathlib import Path
 import yaml
 
 with Path("employees.yaml").open(encoding="utf-8") as f:
-    data = yaml.safe_load(f)                     # never yaml.load — see §7
+    data = yaml.safe_load(f)  # never yaml.load — see §7
 
 print(json.dumps(data, indent=2, ensure_ascii=False, default=str))
 ```
@@ -279,13 +297,13 @@ the payload.
 ### Several documents in one file
 
 ```python
-docs = list(yaml.safe_load_all(f))   # [{'name': 'a'}, {'name': 'b'}]
+docs = list(yaml.safe_load_all(f))  # [{'name': 'a'}, {'name': 'b'}]
 ```
 
 ### Write
 
 ```python
-yaml.safe_dump(data)                                    # default
+yaml.safe_dump(data)  # default
 yaml.safe_dump(data, sort_keys=False, allow_unicode=True)  # what you want
 ```
 
@@ -307,11 +325,12 @@ Two things PyYAML's dumper always does:
   keep its comments, use ruamel.yaml's round-trip mode:
   ```python
   from ruamel.yaml import YAML
-  y = YAML()                                   # round-trip is the default
-  y.indent(mapping=2, sequence=4, offset=2)    # dash indented, lints clean
+
+  y = YAML()  # round-trip is the default
+  y.indent(mapping=2, sequence=4, offset=2)  # dash indented, lints clean
   doc = y.load(path)
   doc["employees"][0]["age"] = 25
-  y.dump(doc, path)                            # comments and order preserved
+  y.dump(doc, path)  # comments and order preserved
   ```
 - **It writes list dashes at column 0** under their key. That's valid YAML, but
   it fails yamllint's default `indentation` rule
@@ -375,6 +394,19 @@ name: b
 
 PyYAML returns `{'name': 'b'}` with no warning: the last key wins.
 `check-yaml` and `yamllint` both reject it ([§10](#10-linting--check-yaml-vs-yamllint)).
+
+### Jinja inside YAML (dbt)
+
+dbt reads `{{ … }}` and `>=` as its own syntax, but YAML parses the file
+first. Unquoted, both break the parse:
+
+| You wrote | YAML sees | Fix |
+|---|---|---|
+| `+static_analysis: {{ env_var('X', 'baseline') }}` | a flow mapping `{ … }` → `ParserError` | `"{{ env_var('X', 'baseline') }}"` |
+| `require-dbt-version: >=2.0.0,<3.0.0` | a folded block scalar `>` → `ScannerError` | `">=2.0.0,<3.0.0"` |
+
+**Rule:** quote every Jinja expression and every version range. The exact
+errors are in [§11](#parsererror-expected--or--but-got-scalar).
 
 ### Never `yaml.load`
 
@@ -535,6 +567,16 @@ think it means?"**
 
 ```yaml
 extends: default
+# Generated, installed or archived YAML isn't yours to lint: the course
+# archive, the published docs site, dbt build output, installed dbt packages
+# and the lockfile `dbt deps` writes. Patterns only; no comments inside the block.
+ignore: |
+  courses/
+  docs/dbt-docs/
+  **/target/
+  **/dbt_packages/
+  **/dbt_internal_packages/
+  **/package-lock.yml
 rules:
   document-start: disable        # no mandatory leading "---"
   line-length:
@@ -544,15 +586,35 @@ rules:
     check-keys: false            # GitHub Actions' `on:` key is intentional
   comments:
     min-spaces-from-content: 1   # matches `rev: <sha>  # frozen: vX` style
+  braces:
+    max-spaces-inside: 1         # allows `{ count: 24, period: hour }`
   octal-values:
     forbid-implicit-octal: true  # 01234 must be quoted
 ```
 
-Checked against this repo: `ci.yml`, `.pre-commit-config.yaml` and
-`ISSUE_TEMPLATE/config.yml` pass with **0 findings**. Under yamllint's bare
-defaults, the same three files produce 26 line-length errors and one
-`truthy` warning on `on:`, which is why the config above is tuned rather than
-default.
+**Checked against this repo (1 Dec 2026):**
+
+- `ci.yml`, `.pre-commit-config.yaml` and `ISSUE_TEMPLATE/config.yml` pass
+  with **0 findings**. Under yamllint's bare defaults, the same three files
+  produce 26 line-length errors and one `truthy` warning on `on:`, which is
+  why the config above is tuned rather than default.
+- **Why each `ignore:` line exists.** `package-lock.yml` is written by
+  `dbt deps` with list dashes at column 0, the same layout as PyYAML's dumper
+  ([§11](#wrong-indentation-expected-at-least-1-on-a-file-your-code-wrote)).
+  The course archive fails `new-line-at-end-of-file`, and `end-of-file-fixer`
+  already skips `courses/`, so the linter skips it too.
+- **Why `braces` allows one space.** Without it, every `{ count: 24 }` in the
+  dbt files is an error.
+- **14 findings remain in the dbt YAML, all fixable by hand:**
+  - 12 `indentation` errors in
+    `foundations/dbt/market_rehearsal/models/marts/market/_market__models.yml`
+    lines 136–149. The unit-test rows there were wrapped as multi-line flow
+    mappings; rewrite them as block mappings
+    ([§11](#wrong-indentation-expected-12-but-found-14-in-a-flow-mapping)).
+  - 2 `comments-indentation` warnings: `_int_market__models.yml:53` and
+    `_market__models.yml:86`. Align each comment with the line below it.
+
+  `--strict` fails on warnings too, so fix all 14 before adding the hook.
 
 ### Proposed hook (Tier A, after `check-yaml`)
 
@@ -641,9 +703,56 @@ Look for a duplicate key further down: PyYAML keeps the last one. Run
 
 ### `wrong indentation: expected at least 1` on a file your code wrote
 
-PyYAML's `safe_dump` writes list dashes at column 0. Either dump with
-ruamel.yaml using `y.indent(mapping=2, sequence=4, offset=2)`, or exclude
-generated files from yamllint.
+PyYAML's `safe_dump` writes list dashes at column 0, and so does `dbt deps`
+when it writes `package-lock.yml`. Either dump with ruamel.yaml using
+`y.indent(mapping=2, sequence=4, offset=2)`, or exclude generated files from
+yamllint (the `ignore:` block in [§10](#10-linting--check-yaml-vs-yamllint)).
+
+### `ParserError: expected ',' or '}', but got '<scalar>'`
+
+```
+yaml.parser.ParserError: while parsing a flow mapping
+  in "dbt_project.yml", line 3, column 24
+expected ',' or '}', but got '<scalar>'
+```
+
+An unquoted `{{ env_var(...) }}` in a dbt file: to YAML, `{` opens a flow
+mapping. Quote the whole expression
+([§7](#jinja-inside-yaml-dbt)).
+
+### `ScannerError: expected chomping or indentation indicators`
+
+```
+yaml.scanner.ScannerError: while scanning a block scalar
+expected chomping or indentation indicators, but found '='
+```
+
+An unquoted `require-dbt-version: >=2.0.0,<3.0.0`: `>` starts a folded block
+scalar. Quote the range ([§7](#jinja-inside-yaml-dbt)).
+
+### `wrong indentation: expected 12 but found 14` in a flow mapping
+
+A long flow-mapping row was wrapped over several lines (the Red Hat
+formatter's layout):
+
+```yaml
+- {
+    ticker: ALFA,
+    session_date: "2026-01-05",
+  }
+```
+
+It parses, but `yamllint` checks the wrapped lines against block indentation.
+The numbers in the message depend on how deep the row sits: 12/14 in
+`_market__models.yml`, 4/6 for the snippet above.
+Keep short rows on one line (`- { ticker: ALFA, session_date: "2026-01-05" }`)
+and write long ones as block mappings:
+
+```yaml
+- ticker: ALFA
+  session_date: "2026-01-05"
+  session_open_at: "2026-01-05 09:30:00"
+```
 
 ### `json.dumps` shows `"true": "push"`
 
@@ -665,6 +774,7 @@ the string `"true"`.
 | Keep line breaks / fold lines | `\|` · `>` (`\|-` drops final newline) |
 | New document | `---` |
 | Force a string | `"NO"` · `"01234"` · `"3.10"` |
+| Jinja or a version range in dbt YAML | `"{{ env_var('X', 'default') }}"` · `">=2.0.0,<3.0.0"` |
 | Reuse a block | `&anchor` … `<<: *anchor` |
 | Load one doc | `yaml.safe_load(f)` |
 | Load many docs | `list(yaml.safe_load_all(f))` |
@@ -685,7 +795,8 @@ the string `"true"`.
 2. **Spaces only, two per level.** Configure the editor once and never fight
    Tab again.
 3. **Quote every code, ID, ticker, version, ZIP and plan number.** If a value is
-   a label, it's a string.
+   a label, it's a string. The same goes for every Jinja expression and version
+   range in dbt YAML.
 4. **Validate every YAML file your code reads with Pydantic, using
    `extra="forbid"`.** A file that parses is not a file that's correct.
 5. **No secrets in YAML.** Credentials live in `.env` → `settings` → `SecretStr`.
