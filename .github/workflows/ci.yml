@@ -35,20 +35,33 @@ jobs:
     steps:
       - name: Check out code
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false # CI never pushes; don't leave the token in .git/config
 
       - name: Install uv
         uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
         with:
           enable-cache: true
 
+      # v6 runs on Node 24. v4.3.0 targeted Node 20, which GitHub removed from runners
+      # on 23 Sep 2026; since then it ran force-upgraded, with a deprecation warning.
       - name: Cache pre-commit environments
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/pre-commit
           key: pre-commit-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml') }}
 
+      # Only the root dev group (pre-commit + ruff), at the versions in uv.lock — not the
+      # whole workspace. `uvx pre-commit` would instead fetch whatever release is newest
+      # at run time, so CI and your machine could run different pre-commit versions.
+      - name: Install pre-commit from uv.lock
+        run: uv sync --locked --only-group dev
+
       - name: Run every hook
-        run: uvx pre-commit run --all-files --show-diff-on-failure
+        # --no-sync keeps the dev-only env. Local `language: system` hooks run with the
+        # python3 that `uv run` puts first on PATH: the .venv's, with no project
+        # packages installed — which is why every hook script stays stdlib-only.
+        run: uv run --no-sync pre-commit run --all-files --show-diff-on-failure
 
   # ---------------------------------------------------------------------------
   # One pytest invocation per workspace member, on purpose.
@@ -76,6 +89,8 @@ jobs:
     steps:
       - name: Check out code
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false # CI never pushes; don't leave the token in .git/config
 
       - name: Install uv and set Python ${{ matrix.python-version }}
         uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
