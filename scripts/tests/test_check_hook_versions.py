@@ -1,4 +1,4 @@
-""" """
+"""Tests for scripts/check_hook_versions.py — the hook ↔ uv.lock version-drift check."""
 
 from __future__ import annotations
 
