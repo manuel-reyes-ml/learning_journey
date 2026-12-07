@@ -26,7 +26,11 @@ import tomllib
 from pathlib import Path
 from typing import Final
 
-from learning_journey.paths import PROJECT_ROOT
+# Resolved from this file's location, NOT imported from learning_journey.paths:
+# pre-commit runs this hook with the python3 on PATH (`language: system`), outside
+# the workspace venv, where the learning_journey package does not exist. scripts/
+# sits one level below the repo root, so the root is this file's grandparent.
+PROJECT_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
 
 CONFIG: Final[Path] = PROJECT_ROOT / ".pre-commit-config.yaml"
 LOCK: Final[Path] = PROJECT_ROOT / "uv.lock"
