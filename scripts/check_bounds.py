@@ -10,7 +10,8 @@ after reviewing them.
 
 Running examples used in the comments below (real values from learning_journey):
 - EXAMPLE A  `requests>=2.34.2` in the root project (learning-journey), locked at 2.34.2.
-- EXAMPLE B  `ruff>=0.4` in cs50-speller's `dev` extra, locked at 0.16.7 (a 0.x package).
+- EXAMPLE B  `ruff>=0.4` in cs50-speller's `dev` extra, locked at 0.16.7 (a 0.x package:
+             it gets a ⚠ warning, never a ready-to-run command — see print_zero_x_warning).
 - EXAMPLE C  `filelock 3.32.6 -> 4.2.4`, a transitive package a bulk upgrade would move.
 """
 
@@ -25,6 +26,7 @@ import subprocess  # Runs another program (here: `uv lock ...`) and captures wha
 import sys  # Gives `sys.exit(code)`: 0 tells the shell "success", anything else "failure".
 import tomllib  # Parses TOML (pyproject.toml, uv.lock) into Python dicts. Read-only, 3.11+.
 from pathlib import Path  # Object-oriented file paths: Path("a") / "b" → a/b on any OS.
+from typing import Final
 
 # --- Third-party: `packaging` is the PyPA library pip and uv's ecosystem use for versions --------
 # Requirement: parses a dependency string into parts.
@@ -36,7 +38,7 @@ from packaging.version import Version
 
 # The folder you ran the script from. It must be the workspace root (where uv.lock lives).
 # 'cwd' means Current Working Directory
-ROOT: Path = Path.cwd()
+ROOT: Final[Path] = Path.cwd()
 
 
 def next_major(v: Version) -> str:
@@ -58,7 +60,9 @@ def next_major(v: Version) -> str:
         return f"{v.major + 1}.0"
     # 0.x packages: by convention the MINOR number acts as the major (any 0.16 → 0.17 may break).
     # EXAMPLE B: Version("0.16.7") → major 0, minor 16 → returns "0.17" → ceiling `<0.17`.
-    #            That is why ruff needs a manual `<1.0` instead (see the chat notes).
+    #            That is why ruff needs a manual `<1.0` instead.
+    # report() never prints that as a command: for a tool like ruff it freezes the
+    # whole workspace on one minor (one shared uv.lock), so a human picks the ceiling.
     if v.minor > 0:
         return f"0.{v.minor + 1}"
 
@@ -175,8 +179,43 @@ def lower_bound(req: Requirement) -> str | None:
     return next((s.version for s in req.specifier if s.operator == ">="), None)
 
 
+def print_zero_x_warning(target: str, req: Requirement, floor: str, v: Version) -> None:
+    """Print a commented warning for a 0.x package instead of a ready-to-run command.
+
+    Every line starts with "#", so pasting the whole report into a shell never runs it, and
+    `grep '^uv add'` never picks it up. The human chooses the ceiling, then copies one line.
+
+    Parameters
+    ----------
+    target : str
+        The `uv add` flags that select the section, e.g. "--package cs50-speller --optional dev ".
+    req : Requirement
+        The parsed requirement, e.g. Requirement("ruff>=0.4").
+    floor : str
+        The lower bound to keep, e.g. "0.4".
+    v : Version
+        The locked version, e.g. Version("0.16.7").
+    """
+    # EXAMPLE B prints:
+    #   #   ⚠ 0.x: uv's `major` bound would be <0.17 — every 0.x minor counts as breaking.
+    #   #     One shared uv.lock means that cap holds EVERY member below 0.17. Pick by hand:
+    #   #     tool / linter (ruff, mypy):  uv add ... "ruff>=0.4,<1.0" --no-sync
+    #   #     runtime library you import:  uv add ... "ruff>=0.4,<0.17" --no-sync
+    cap = next_major(v)  # EXAMPLE B: "0.17"
+    lines = [
+        f"#   ⚠ 0.x: uv's `major` bound would be <{cap} — every 0.x minor counts as breaking.",
+        f"#     One shared uv.lock means that cap holds EVERY member below {cap}. Pick by hand:",
+        f'#     tool / linter (ruff, mypy):  uv add {target}"{req.name}>={floor},<1.0" --no-sync',
+        f'#     runtime library you import:  uv add {target}"{req.name}>={floor},<{cap}" --no-sync',
+    ]
+    print("\n".join(lines) + "\n")  # trailing blank line, like the command entries
+
+
 def report(locked: dict[str, Version]) -> int:
     """Print every requirement without a ceiling and the `uv add` command that would add one.
+
+    For 0.x packages no command is printed — only a commented warning (see
+    `print_zero_x_warning`), because the automatic `<0.N+1` ceiling is wrong for tools.
 
     Parameters
     ----------
@@ -186,9 +225,10 @@ def report(locked: dict[str, Version]) -> int:
     Returns
     -------
     int
-        How many requirements lack an upper bound.
+        How many requirements lack an upper bound (0.x ones included).
     """
     found = 0
+    zero_x = 0  # how many of `found` are 0.x packages that got a warning instead of a command
     for path in member_files():  # root first, then each member's pyproject.toml
         data = tomllib.loads(path.read_text(encoding="utf-8"))
         name = data["project"]["name"]  # e.g. "learning-journey", "cs50-speller"
@@ -201,8 +241,9 @@ def report(locked: dict[str, Version]) -> int:
                 # `&` is set intersection: is any capping operator present? If so, it already has
                 # a ceiling (or an exact pin), so skip it.
                 # EXAMPLE A: {">="} & {"<", ...} = empty set → falsy → we keep going.
-                if ops & {"<", "<=", "==", "-=", "==="}:
-                    continue  # alreay bounded
+                # `~=` is the compatible-release operator: "foo~=1.4" means >=1.4,<2.0 — bounded.
+                if ops & {"<", "<=", "==", "~=", "==="}:
+                    continue  # already bounded
 
                 # Normalise the name the way uv.lock stores it (PEP 503): lowercase, and runs of
                 # "-", "_" or "." become one "-". "Typing_Extensions" → "typing-extensions".
@@ -215,22 +256,38 @@ def report(locked: dict[str, Version]) -> int:
                 # Floor: keep your existing `>=` if there is one, otherwise use the locked version.
                 # EXAMPLE A: "2.34.2". EXAMPLE B: "0.4" (kept, even though 0.16.7 is locked).
                 floor = lower_bound(req) or str(v)
-                # EXAMPLE A: "requests>=2.34.2,<3.0". EXAMPLE B: "ruff>=0.4,<0.17".
-                new = f"{req.name}>={floor},<{next_major(v)}"
 
                 # The root project needs no --package flag (uv defaults to it); members do.
-                # EXAMPLE A: "" (root). EXAMPLE B: "--package cs50-speller ".
+                # Together with the section flag this is everything between `uv add` and the spec.
+                # EXAMPLE A: "" (root). EXAMPLE B: "--package cs50-speller --optional dev ".
                 pkg_flag = "" if path.parent == ROOT else f"--package {name} "
+                target = f"{pkg_flag}{flag + ' ' if flag else ''}"
 
                 # Readable comment line: f-string padding `:<20` left-aligns into 20 characters.
                 # EXAMPLE A → "# learning-journey     requests>=2.34.2             locked 2.34.2"
                 print(f"# {name:<20} {raw:<28} locked {v}")
+
+                # 0.x → warn, don't print a runnable command (EXAMPLE B). `continue` skips the
+                # `uv add` line below, so this package never reaches a copy-paste command.
+                if v.major == 0:
+                    zero_x += 1
+                    print_zero_x_warning(target, req, floor, v)
+                    continue
+
+                # 1.x and up → the `<next major>` ceiling is safe to suggest as-is.
+                # EXAMPLE A: "requests>=2.34.2,<3.0".
+                new = f"{req.name}>={floor},<{next_major(v)}"
                 # The command to copy. --no-sync edits pyproject.toml + uv.lock without
                 # reinstalling the venv each time; run `make sync` once at the end.
                 # EXAMPLE A → uv add "requests>=2.34.2,<3.0" --no-sync
-                # EXAMPLE B → uv add --package cs50-speller --optional dev "ruff>=0.4,<0.17" ...
-                print(f'uv add {pkg_flag}{flag + " " if flag else ""}"{new}" --no-sync\n')
-    print(f"{found} requirement(s) without an upper bound.")
+                print(f'uv add {target}"{new}" --no-sync\n')
+
+    # EXAMPLE (A + B together) → "2 requirement(s) without an upper bound: 1 with a command,
+    #                             1 0.x needing a hand-picked ceiling (⚠ above)."
+    print(
+        f"{found} requirement(s) without an upper bound: {found - zero_x} with a command, "
+        f"{zero_x} 0.x needing a hand-picked ceiling (⚠ above)."
+    )
 
     return found
 
@@ -260,7 +317,7 @@ def majors() -> None:
     print("\n".join(hits) if hits else "    none")
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     """Parse flags, print the report, and optionally the major-jump list.
 
     Returns
@@ -279,7 +336,7 @@ def main() -> int:
         action="store_true",
         help="also list major jumps",
     )
-    args = parser.parse_args()  # reads sys.argv, e.g. ["--majors"] → args.majors = True
+    args = parser.parse_args(argv)  # reads sys.argv, e.g. ["--majors"] → args.majors = True
 
     report(locked_versions())  # always runs: the no-ceiling report
     if args.majors:
