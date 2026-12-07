@@ -11,14 +11,16 @@ from typing import Final
 
 import pytest
 
+# ast (Abstract Syntax Tree) is Python's own parser. It reads source code into a
+# tree of objects and executes nothing. You get the tree from the parse() helper,
+# and every object in it inherits from ast.AST.
+
+# shutil handles high-level file operations such as copying, moving and deleting folder trees.
+
 SCRIPT: Final[Path] = Path(__file__).resolve().parents[1] / "check_hook_versions.py"
 
 RUFF_REPO: Final[str] = "https://github.com/astral-sh/ruff-pre-commit"
 SHA: Final[str] = "ef6cf06c079dd6b299dfc720b0f14400c9d168e1"
-
-# ast (Abstract Syntax Tree) is Python's own parser. It reads source code into a
-# tree of objects and executes nothing. You get the tree from the parse() helper,
-# and every object in it inherits from ast.AST.
 
 
 def test_imports_only_the_standard_library() -> None:
@@ -49,6 +51,8 @@ def test_imports_only_the_standard_library() -> None:
     # The test then subtracts sys.stdlib_module_names, the set of names of every top-level
     # standard-library module (Python 3.10+). Whatever remains is a non-stdlib import,
     # so the assertion fails.
+    #
+    # __future__ is now included in stdlib_module_names since Python 3.13 - documentation only.
     non_stdlib = sorted(imported - set(sys.stdlib_module_names) - {"__future__"})
     assert non_stdlib == [], f"hook script must stay stdlib-only, found: {non_stdlib}"
 
@@ -77,17 +81,27 @@ def _run(tmp_path: Path, config: str | None, lock: str | None) -> subprocess.Com
     copy at tmp_path/scripts/ reads tmp_path's config and lock, never the real ones.
     """
     (tmp_path / "scripts").mkdir()
+
+    # shutil.copy(src, dst) copies a file's contents and permission bits.
+    # It does not copy timestamps; that is what copy2 is for.
     shutil.copy(SCRIPT, tmp_path / "scripts" / SCRIPT.name)
     if config is not None:
         (tmp_path / ".pre-commit-config.yaml").write_text(config, encoding="utf-8")
     if lock is not None:
         (tmp_path / "uv.lock").write_text(lock, encoding="utf-8")
+
+    # sys.executable is the full path of the Python interpreter that is running right now.
+    # Under pytest in your project, that is your venv's python, for example .venv/bin/python.
+    # Using it instead of the bare word "python" means the child process runs on exactly the
+    # same interpreter and version, whatever is on your PATH.
     return subprocess.run(
+        # -I (isolated mode) keeps out the current folder, user site-packages and PYTHON* variables,
+        # but not the venv's packages, which is why the AST check is also needed.
         [sys.executable, "-I", str(tmp_path / "scripts" / SCRIPT.name)],
-        capture_output=True,
-        text=True,
-        check=False,
-        cwd=tmp_path.parent,  # deliberately not the repo root: the root comes from __file__
+        capture_output=True,  # collect stdout/stderr instead of printing them
+        text=True,  # return str, not bytes
+        check=False,  # a nonzero exit is NOT an exception; the test checks returncode itself
+        cwd=tmp_path.parent,  # run from somewhere else, to prove the script doesn't depend on cwd
     )
 
 
