@@ -1,4 +1,22 @@
-""" """
+"""Fail when a pre-commit hook pins a different version than uv.lock for the same tool.
+
+Some tools live in two places. ruff runs as the `ruff-pre-commit` hook (pinned in
+.pre-commit-config.yaml) and as the `ruff` package in uv.lock (what `make lint` and
+VS Code run). Two versions of one formatter can format the same file differently,
+so each such pair must name the same version.
+
+Read-only on purpose: it reports drift and the fix, and never edits a file.
+sync-with-uv was evaluated and rejected because it rewrites `rev:`, replacing the
+SHA written by `pre-commit autoupdate --freeze` with a bare tag (verified against
+sync-with-uv 0.6.0), which breaks the SHA-pin rule of roadmap CORRECTION 21.
+
+Run from the repo root (wired as the `hook-versions-check` pre-commit hook):
+
+    python3 scripts/check_hook_versions.py
+
+Exit codes: 0 = aligned, 1 = drift or unverifiable pin, 2 = config or lock unreadable.
+Standard library only, so the hook runs on any python3 >= 3.11 without the venv.
+"""
 
 from __future__ import annotations
 
