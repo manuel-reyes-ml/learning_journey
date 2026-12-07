@@ -11,6 +11,9 @@ The `uv-lock` hook below has nothing to guard until `pyproject.toml` and
 **Companion:** [`DEPENDENCY_UPDATE_GUIDE.md` §7f](DEPENDENCY_UPDATE_GUIDE.md#7f-hooks--refresh-pre-commit-pins-same-branch)
 — refreshing hook pins in the same branch as package updates.
 
+**Companion:** [`DBT_GUIDE.md` §11](DBT_GUIDE.md#11-pre-commit-for-a-dbt-project)
+— hooks for a dbt project and its generated docs site.
+
 ---
 
 ## Contents
@@ -203,6 +206,25 @@ current release SHAs.
   ruff) can be excluded from archive directories — churn there isn't quality.
   Example from `learning_journey`: `exclude: ^courses/`.
 - **Security hooks** (`detect-private-key`, `gitleaks`) are never excluded.
+- **Generated output** (the published dbt docs site in `docs/dbt-docs/`) is
+  excluded **per hook**, from the fixers and `check-added-large-files` only:
+
+  ```yaml
+      - id: trailing-whitespace
+        exclude: ^(courses/|docs/dbt-docs/)
+      - id: end-of-file-fixer
+        exclude: ^(courses/|docs/dbt-docs/)
+      - id: check-added-large-files
+        args: [--maxkb=1000]
+        exclude: ^docs/dbt-docs/       # the site's 1.4 MB JS bundle is generated
+  ```
+
+  **Never with a top-level `exclude:`.** That applies to every hook, so a
+  commit that touches only the site would skip `detect-private-key` and
+  gitleaks entirely. Tested on the 355 site files: both scanners pass on them,
+  so they lose nothing by keeping the site in scope. Without the per-hook
+  excludes, `trailing-whitespace` rewrites two generated JS bundles and
+  `end-of-file-fixer` rewrites `views.sql`.
 - **Notebook-bearing flagships** (DataVault, ODI, FormSense, AFC, Crucible)
   add `nbstripout` per Correction 21 Tier B. Repos whose notebooks are
   deliberate teaching artifacts with outputs (`learning_journey`) don't.
@@ -224,6 +246,31 @@ For repos carrying the Claude Code harness:
 
 `language: system` uses the interpreter on `PATH` (the script is stdlib-only);
 `pass_filenames: false` because the script walks the tree itself.
+
+### Optional: dbt projects
+
+*Pending CORRECTION 66 probe item (e).* For repos with a dbt project, one local
+hook runs `dbt parse` and `dbt lint` through a Make target:
+
+```yaml
+  - repo: local
+    hooks:
+      - id: dbt-check
+        name: dbt parse + lint (market_rehearsal)
+        entry: make dbt-check
+        language: system
+        pass_filenames: false
+        files: ^foundations/dbt/market_rehearsal/.*\.(sql|ya?ml)$
+```
+
+- **`dbt parse`** catches broken YAML, bad `ref()`s and Jinja errors without
+  touching the warehouse. **`dbt lint`** checks SQL against the project's
+  `.sqlfluff`. Config lives there, never in `args:`.
+- **`make dbt-check`** runs `cd <project> && uv run dbt parse && uv run dbt lint`.
+  It's one spelling for you, the hook and CI, and it always uses the dbt
+  pinned in `uv.lock`.
+- **Before adopting it,** confirm both commands finish in a few seconds. Details
+  are in [`DBT_GUIDE.md` §11](DBT_GUIDE.md#11-pre-commit-for-a-dbt-project).
 
 ---
 
@@ -563,6 +610,17 @@ Confirm the failing URL: `tail -40 ~/.cache/pre-commit/pre-commit.log`.
 ### `files were modified by this hook`
 
 Not an error. `git add` the fixed files and commit again.
+
+If the "fixed" files are generated (a docs site, minified JS), the fix is a
+per-hook `exclude:`, not the commit ([§4](#scoping-decisions)).
+
+### `… (1456 KB) exceeds 1000 KB` on a generated file
+
+The published dbt docs site ships a 1.4 MB JavaScript bundle. Add
+`exclude: ^docs/dbt-docs/` on `check-added-large-files`
+([§4](#scoping-decisions)). Don't use `SKIP=`: a skip has to be remembered on
+every rebuild, while an exclude is written down once. The size check still
+guards the rest of the repo.
 
 ### Conventional Commits rejects a message
 
