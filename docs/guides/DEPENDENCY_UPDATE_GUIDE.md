@@ -9,6 +9,8 @@ Companions:
   and §6 (workspaces) first; this guide assumes both.
 - [`PRE_COMMIT_GUIDE.md`](PRE_COMMIT_GUIDE.md) — the `uv-lock` hook and the
   Conventional Commits rules used in [§8](#8-commit).
+- [`DBT_GUIDE.md`](DBT_GUIDE.md) — the dbt projects whose engine pin and
+  package lockfile [§7g](#7g-dbt--the-engine-pin-and-dbt-packages) keeps current.
 
 ---
 
@@ -70,6 +72,7 @@ Workspace facts that shape every command below:
 | After `uv self update`, or whenever `ruff` moves in `uv.lock` | §7f |
 | `uv audit` or a security advisory names a package you use | §5–§8 for that one package, same day |
 | You need a feature from a newer release | §5–§8 for that one package |
+| A dbt **minor** release (2.1) | Read the release notes → §7c with a new `<2.2` ceiling → §7g → rebuild the docs site and repeat the strict/baseline comparison ([`DBT_GUIDE.md` §9](DBT_GUIDE.md#9-static-analysis-and-dbt-login)) |
 | Before tagging a release or a portfolio demo | §4 audit only, to know what you're shipping |
 
 **Cool-down rule:** don't take a release on the day it ships. Resolve against
@@ -233,7 +236,7 @@ For each package in the dry-run output, decide which case it is:
 |---|---|---|
 | `lower` (default) | `httpx>=0.28.1` | — (no ceiling; avoid) |
 | `major` | `httpx>=0.28.1,<0.29.0` for 0.x · `>=1.17.0,<2.0.0` for 1.x+ | **Default choice** |
-| `minor` | `>=1.17.0,<1.18.0` | Libraries known to break on minors |
+| `minor` | `>=1.17.0,<1.18.0` | Libraries known to break on minors; new engines on a fast release cadence (dbt 2.0.x → `>=2.0.12,<2.1`) |
 | `exact` | `==1.17.0` | Don't — let the lock pin |
 
 For 0.x packages, `major` shifts one place (Cargo-style): `0.28.1` → `<0.29.0`.
@@ -367,6 +370,51 @@ conventional-pre-commit  already up to date!
 **If `make hooks-run` rewrites files**, a newer ruff changed its formatting.
 Keep that out of the pin commit (see §8): commit the pin bump first, then the
 reformatted files on their own.
+
+### 7g. dbt — the engine pin and dbt packages
+
+dbt has **two** lockfiles, and they update differently:
+
+| What | Range lives in | Exact version lives in | Updated by |
+|---|---|---|---|
+| The dbt engine | `foundations/pyproject.toml` (`dbt` group) | `uv.lock` | `uv lock --upgrade-package dbt` |
+| dbt packages (`dbt_utils`, …) | `packages.yml` | `package-lock.yml` | `dbt deps --upgrade` |
+
+**The engine:**
+
+```bash
+uv lock --upgrade-package dbt --exclude-newer "7 days" --dry-run   # what would change
+uv lock --upgrade-package dbt --exclude-newer "7 days"
+make sync
+make market            # generate -> load -> build: models, tests, contracts
+```
+
+**dbt packages:**
+
+```bash
+cd foundations/dbt/market_rehearsal
+uv run dbt deps --upgrade      # re-resolves packages.yml, rewrites package-lock.yml
+git diff package-lock.yml      # read every version and sha1_hash change
+cd - && make market
+```
+
+- **The range rules from §6 apply to `packages.yml` too:** a tested floor and a
+  next-major ceiling, written as a list:
+  `version: [">=1.4.1", "<2.0.0"]`. Only take releases the package hub marks
+  *v2 compatible*.
+- **Commit `package-lock.yml` on its own:**
+  `build(dbt-deps): refresh package-lock.yml`. It's a lockfile with its own
+  reason to change.
+- **After an engine bump, rebuild the docs site.** Its generated assets change
+  with the dbt version
+  ([`DBT_GUIDE.md` §10](DBT_GUIDE.md#10-publishing-the-docs-site-to-github-pages)).
+- **The editor extension can force the pace.** On 17 Nov 2026 the dbt
+  extension updated itself, and dbt went 2.0.11 → 2.0.12 one day after release
+  to match it (`877c2ca`), inside the 7-day cool-down. To keep the cool-down,
+  turn off **Auto Update** for the dbt extension only (Extensions → dbt →
+  gear icon) and move the extension and `uv.lock` together in this routine.
+  Afterwards, the extension's *Extension info* panel should show the same
+  version as `uv.lock`.
 
 ---
 
@@ -570,6 +618,8 @@ version, this is often why.
 | Hook ruff vs. venv ruff | `grep -A1 ruff-pre-commit .pre-commit-config.yaml` · `uv tree --package learning-journey --depth 1 \| grep ruff` |
 | Run every hook with new pins | `make hooks-run` |
 | Commit hook pins | `git commit -m "build(hooks): refresh pinned hook revisions"` |
+| Refresh the dbt engine (cool-down) | `uv lock --upgrade-package dbt --exclude-newer "7 days"` |
+| Refresh dbt packages | `cd <dbt project> && uv run dbt deps --upgrade` → `git diff package-lock.yml` |
 
 ---
 
@@ -580,5 +630,7 @@ when, and why.
 
 | Date | Scope | Change | Why / notes | Commit |
 |---|---|---|---|---|
+| 2026-11-23 | market_rehearsal (dbt packages) | `+ dbt-labs/dbt_utils` (locked 1.4.1) | First dbt package; `package-lock.yml` committed alongside | `7981378` |
+| 2026-11-17 | lj-foundations | dbt 2.0.11 → 2.0.12 | Matched the auto-updated dbt extension. Taken one day after release, inside the 7-day cool-down (§7g) | `877c2ca` |
 | 2026-10-21 | lj-foundations | `+ structlog>=26.1,<27` | Declare an import that only worked through the shared venv | — |
 | 2026-10-21 | llm-api-smoke-test | anthropic 1.5.0 → 1.17.0, floor `>=1.17,<2` | Adds `opentelemetry-api` as a transitive dependency | — |
