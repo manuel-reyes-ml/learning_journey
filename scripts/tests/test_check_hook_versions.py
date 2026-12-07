@@ -16,6 +16,10 @@ SCRIPT: Final[Path] = Path(__file__).resolve().parents[1] / "check_hook_versions
 RUFF_REPO: Final[str] = "https://github.com/astral-sh/ruff-pre-commit"
 SHA: Final[str] = "ef6cf06c079dd6b299dfc720b0f14400c9d168e1"
 
+# ast (Abstract Syntax Tree) is Python's own parser. It reads source code into a
+# tree of objects and executes nothing. You get the tree from the parse() helper,
+# and every object in it inherits from ast.AST.
+
 
 def test_imports_only_the_standard_library() -> None:
     """Guard the hook's runtime contract: stdlib only.
@@ -25,16 +29,35 @@ def test_imports_only_the_standard_library() -> None:
     third-party one passes every test here — pytest runs inside the venv — and then
     crashes in the hook with ModuleNotFoundError. Only reading the imports catches it.
     """
+    # Turns the script's text into a tree, with an ast.Module node at the root.
     tree = ast.parse(SCRIPT.read_text(encoding="utf-8"))
     imported: set[str] = set()
 
+    # Yields every node in the tree, at any depth.
     for node in ast.walk(tree):
+        # Matches import a.b, c. node.names is a list of aliases, and .split(".")[0]
+        # keeps only the top-level package (os.path becomes os).
         if isinstance(node, ast.Import):
             imported |= {alias.name.split(".")[0] for alias in node.names}
+        # Matches from x.y import z. level is an integer that gives the import level,
+        # and 0 means an absolute import.
+        # 'node.level == 0 and node.module' Skips relative imports such as from . import x,
+        # which have level=1 and module=None.
         elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
             imported.add(node.module.split(".")[0])
+
+    # The test then subtracts sys.stdlib_module_names, the set of names of every top-level
+    # standard-library module (Python 3.10+). Whatever remains is a non-stdlib import,
+    # so the assertion fails.
     non_stdlib = sorted(imported - set(sys.stdlib_module_names) - {"__future__"})
     assert non_stdlib == [], f"hook script must stay stdlib-only, found: {non_stdlib}"
+
+
+# import os.path, json        → Import      names=['os.path','json']
+# from pathlib import Path    → ImportFrom  module='pathlib' level=0
+# from . import sibling       → ImportFrom  module=None     level=1   (skipped)
+# def f(): import requests    → Import      names=['requests']        (still caught!)
+# The last line shows that ast.walk also finds imports hidden inside functions.
 
 
 def _config(rev_line: str) -> str:
