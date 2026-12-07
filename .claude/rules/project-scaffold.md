@@ -294,7 +294,7 @@ locally with `--record-mode=once` (a later flag wins). Details in `testing-and-e
 
 ```yaml
 # .pre-commit-config.yaml — every hook is also run by CI (hooks ⊂ CI). Pins via
-# `uv run pre-commit autoupdate`; the uv-pre-commit rev stays in step with uv (C65).
+# `make hooks-update` (`autoupdate --freeze` → SHAs, C21); uv-pre-commit stays in step with uv (C65).
 default_install_hook_types: [pre-commit, commit-msg]   # `make hooks` installs both
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks    # Tier A
@@ -340,6 +340,11 @@ repos:
   repo with an `.ipynb` gets Tier B.
 - mypy stays out of the hooks (CI only): the `mirrors-mypy` hook runs in an isolated env
   where third-party types degrade to `Any` (recorded as an ADR in the scopes).
+- **Local hook scripts are stdlib-only.** A `repo: local` hook with `language: system`
+  runs the `python3` on PATH — outside the project's packages — so a script that imports
+  one (e.g. `learning_journey.paths`) crashes in the hook while passing every test, since
+  pytest runs inside the venv. Derive the repo root from `__file__`, and keep a test that
+  parses each hook script's imports against `sys.stdlib_module_names`.
 - Revs current on 30 Nov 2026 (`pre-commit autoupdate`); uv-pre-commit has 0.13.10 —
   move it together with `required-version` and the Docker `uv` tag.
 
@@ -634,9 +639,8 @@ jobs:
         run: uv sync --locked          # fails if uv.lock is stale instead of rewriting it
 
       - name: Cache pre-commit environments
-        # v4.3.0 targets Node 20, which GitHub removed from runners on 24 Sep 2026 (it now
-        # runs forced onto Node 24). Move to a Node 24 major at the next routine.
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
+        # A Node 24 release: GitHub removed Node 20 from runners on 23 Sep 2026.
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: ~/.cache/pre-commit
           key: pre-commit-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml') }}
