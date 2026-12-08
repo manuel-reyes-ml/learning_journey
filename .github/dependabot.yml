@@ -1,0 +1,11 @@
+version: 2
+updates:
+  - package-ecosystem: "github-actions" # scans .github/workflows/*.yml
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    groups:
+      actions:
+        patterns: ["*"] # one PR for all action bumps
+    cooldown:
+      default-days: 7 # skip releases younger than a week
