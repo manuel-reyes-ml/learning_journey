@@ -1,0 +1,14 @@
+# Read by `dbt lint` / `dbt format` (SQLFluff's config format and rule codes).
+# Config lives here, never in Makefile, hook or CI args.
+# dbt uses the nearest .sqlfluff, so this file covers every model in the project.
+
+[sqlfluff]
+# dbt lint supports only the dbt templater; without this line every run warns.
+templater = dbt
+dialect = duckdb
+# Same limit as ruff's line-length in the root pyproject.toml.
+max_line_length = 100
+
+[sqlfluff:rules:capitalisation.keywords]
+# The project already writes keywords in lowercase (select, from, join).
+capitalisation_policy = lower
