@@ -32,15 +32,16 @@ with
         -- coalesce: if the target exists but is empty, max() is NULL, so fall back to a full rebuild.
         select
             coalesce(
-                cast(                                                                                                                                                                                                                            {{ dbt.dateadd('day', -reprocess_days, 'max(loaded_rvol.session_date)') }} as date
+                cast(
+                    {{ dbt.dateadd('day', -reprocess_days, 'max(loaded_rvol.session_date)') }} as date
                 ),
                 cast('1900-01-01' as date)
             ) as output_start,
             coalesce(
                 cast(
-                    {{
-                        dbt.dateadd('day', -(reprocess_days + lookback_days), 'max(loaded_rvol.session_date)')
-                    }} as date
+                        {{
+                            dbt.dateadd('day', -(reprocess_days + lookback_days), 'max(loaded_rvol.session_date)')
+                        }} as date
                 ),
                 cast('1900-01-01' as date)
             ) as source_start
@@ -105,11 +106,11 @@ rolv as (
 
 -- final select: explicit casts so every column's type matches the contract exactly
 select
-    rolv.ticker,
-    rolv.session_date,
-    rolv.volume,
-    rolv.avg_vol_last_20_sessions,
-    rolv.relative_vol
+    cast(rolv.ticker as varchar) as ticker,
+    cast(rolv.session_date as date) as session_date,
+    cast(rolv.volume as bigint) as volume,
+    cast(rolv.avg_vol_last_20_sessions as double) as avg_vol_last_20_sessions,
+    cast(rolv.relative_vol as double) as relative_vol
 from rolv
 {% if is_incremental() %}
     -- write only the output window; lookback rows have incomplete windows and are dropped here
