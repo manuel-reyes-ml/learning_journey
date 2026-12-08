@@ -101,11 +101,15 @@ models:
         data_tests: [not_null]
       - name: avg_vol_last_20_sessions
         description: "Average volume of the 20 previous sessions. Null until 20 exist."
-        data_type: bigint
+        data_type: double
       - name: relative_vol
         description: "volume / avg_vol_last_20_sessions, round to 2 decimals. Null when the average is null."
         # DuckDB's `/` on two bigints returns double (`//` is integer division).
         data_type: double
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
     data_tests:
       - unique:
           name: fct_market__rvol_one_row_per_ticker_session
