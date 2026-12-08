@@ -25,8 +25,6 @@ minimum_pre_commit_version: "3.2.0"
 # is actually installed rather than silently skipped.
 default_install_hook_types: [pre-commit, commit-msg]
 
-# Add expluc here so other hooks are not touching this subfolder
-exclude: ^docs/dbt-docs/
 repos:
   # ---------------------------------------------------------------------------
   # Tier A — basics + secret boundary. Applies to every repo in the portfolio.
@@ -35,16 +33,19 @@ repos:
     rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c # frozen: v6.0.0
     hooks:
       # The two rewriting hooks skip courses/ — that tree is a finished archive,
-      # and a whitespace pass over it is churn, not quality.
+      # and a whitespace pass over it is churn, not quality — and docs/dbt-docs/,
+      # the generated dbt docs site (`make market-docs` rewrites it; never hand-edit).
       - id: trailing-whitespace
-        exclude: ^courses/
+        exclude: ^(courses/|docs/dbt-docs/)
       - id: end-of-file-fixer
-        exclude: ^courses/
+        exclude: ^(courses/|docs/dbt-docs/)
       - id: check-yaml
       - id: check-toml
       - id: check-merge-conflict
+      # The generated docs site ships a ~1.4 MB JS bundle; everything else stays capped.
       - id: check-added-large-files
         args: [--maxkb=1000]
+        exclude: ^docs/dbt-docs/
       # Secret boundary. Deliberately NOT excluded anywhere — a scanner with
       # holes in it is a scanner you cannot cite.
       - id: detect-private-key
