@@ -1,6 +1,10 @@
 name: market_rehearsal
 profile: market_rehearsal # must match the top key in profiles.yml
 version: "1.0.0"
+# Which dbt versions this project's code supports. Quoted (an unquoted >= is YAML
+# block-scalar syntax), no space after the operator. A major range on purpose: the
+# exact dbt is uv.lock's job. dbt refuses to run outside this range.
+require-dbt-version: ">=2.0.0,<3.0.0"
 
 model-paths: ["models"]
 seed-paths: ["seeds"]
