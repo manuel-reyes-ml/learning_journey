@@ -27,17 +27,24 @@ jobs:
   # commit-msg hooks (conventional-pre-commit) are skipped automatically by
   # `run --all-files` — there is no commit message to inspect.
   # ---------------------------------------------------------------------------
+
+  # When you push, GitHub starts a fresh, empty Linux machine (a "runner") and works
+  # through the steps: in ci.yml
   lint:
     name: lint + hooks
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
     steps:
+      # Downloads your repo's code onto the empty machine. Without it, nothing else
+      # has any files to work on.
       - name: Check out code
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false # CI never pushes; don't leave the token in .git/config
 
+      # Installs the uv tool on the runner (and Python, via python-version), with a
+      # download cache so later runs are faster.
       - name: Install uv
         uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
         with:
@@ -45,6 +52,8 @@ jobs:
 
       # v6 runs on Node 24. v4.3.0 targeted Node 20, which GitHub removed from runners
       # on 23 Sep 2026; since then it ran force-upgraded, with a deprecation warning.
+      #
+      # Saves and restores ~/.cache/pre-commit, so hook environments aren't rebuilt on every run.
       - name: Cache pre-commit environments
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
