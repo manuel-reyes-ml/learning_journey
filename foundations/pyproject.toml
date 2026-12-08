@@ -49,7 +49,6 @@ load-market-seed = "learning_journey.scripts.load_market_seed:cli_entry"
 # Same split as llm-api-smoke-test: CI's test job needs only `test`; `dev` adds linting.
 # The pytest ceiling matches llm-api-smoke-test's (<10.0) so the workspace solver
 # never sees two incompatible pytest ranges.
-dbt = ["dbt==2.0.*"]
 test = [
     "pytest>=8.0,<10.0",
     "pytest-cov>=5.0,<7.0",
@@ -57,6 +56,10 @@ test = [
 snowpark = [
     "snowflake-snowpark-python[localtest]>=1.59,<2",
 ]
+# dbt engine (an application pinned like ruff: CI, Make and the VS Code extension
+# must all run the version in uv.lock). Floor = the version you tested; ceiling = next
+# minor, because 2.x is a new engine on a fast release cadence. 2.1 waits for a decision.
+dbt = ["dbt>=2.0.12,<2.1"]
 dev = [
     { include-group = "test" },
     { include-group = "dbt"},

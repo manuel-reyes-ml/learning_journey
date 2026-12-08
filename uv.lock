@@ -1958,9 +1958,9 @@ requires-dist = [
 ]
 
 [package.metadata.requires-dev]
-dbt = [{ name = "dbt", specifier = "==2.0.*" }]
+dbt = [{ name = "dbt", specifier = ">=2.0.12,<2.1" }]
 dev = [
-    { name = "dbt", specifier = "==2.0.*" },
+    { name = "dbt", specifier = ">=2.0.12,<2.1" },
     { name = "pytest", specifier = ">=8.0,<10.0" },
     { name = "pytest-cov", specifier = ">=5.0,<7.0" },
     { name = "ruff", specifier = ">=0.5,<1.0" },
