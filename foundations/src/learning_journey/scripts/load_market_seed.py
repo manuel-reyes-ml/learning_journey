@@ -437,7 +437,7 @@ def render_report(report: LoadReport) -> None:
     """Print the one-line, green success summary to stdout.
 
     Per-table detail is the ``table_loaded`` log event (shown with ``-v``), not
-    a table on screen (cli-patterns.mdc, decision D9).
+    a table on screen (cli-patterns.md, decision D9).
 
     Parameters
     ----------
