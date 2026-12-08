@@ -43,14 +43,13 @@ def _report(tmp_path: Path) -> str:
     (tmp_path / "pyproject.toml").write_text(PYPROJECT, encoding="utf-8")
     (tmp_path / "uv.lock").write_text(LOCK, encoding="utf-8")
 
-    result = subprocess.run(
+    return subprocess.run(
         [sys.executable, str(SCRIPT)],
         capture_output=True,
         text=True,
         check=True,
         cwd=tmp_path,  # the script reads pyproject.toml / uv.lock from the cwd
-    )
-    return result.stdout
+    ).stdout
 
 
 def test_zero_x_gets_a_warning_never_a_runnable_command(tmp_path: Path) -> None:
