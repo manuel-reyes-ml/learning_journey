@@ -15,6 +15,9 @@ RECON_OUT := $(CURDIR)/data_test_recontoy
 PARTICIPANTS ?= 50  # lets you run make docker-run PARTICIPANTS=200 without editing the file.
 
 MARKET_DBT := foundations/dbt/market_rehearsal
+# Published dbt docs site (GitHub Pages serves main:/docs). Absolute, because the
+# dbt commands run from inside MARKET_DBT.
+DOCS_SITE := $(CURDIR)/docs/dbt-docs
 
 SPELLER := courses/cs50_harvard/code/05_data_structures/speller/py_src
 CODE_PATHS := foundations scripts llm-api-smoke-test $(SPELLER)
@@ -24,7 +27,7 @@ CODE_PATHS := foundations scripts llm-api-smoke-test $(SPELLER)
 .PHONY: help sync hooks hooks-run hooks-update claude-agents claude-agents-check claude-rules \
 		claude-rules-check claude-rules-list lint format test claude-gen opencode-agents \
 		opencode-agents-check opencode-agents-list harness-gen harness-check docker-build docker-run \
-		docker-stop docker-remove market-gen market-load market-build market
+		docker-stop docker-remove market-gen market-load market-build market dbt-check market-docs
 
 help:  					## Show the available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -138,3 +141,24 @@ market: 				## Full pipeline: generate -> load -> build (always in this order)
 	$(MAKE) market-gen
 	$(MAKE) market-load
 	$(MAKE) market-build
+
+dbt-check:				## dbt parse + dbt lint for market_rehearsal (no warehouse needed)
+	cd $(MARKET_DBT) && $(UV) dbt parse && $(UV) dbt lint
+
+# Strict static analysis needs `uv run dbt login`. Without a login dbt quietly falls
+# back to baseline, and the site ships with no column lineage (the 20 Nov publish
+# did). So market-docs checks the published index and fails if lineage is missing.
+define LINEAGE_CHECK
+import sys, duckdb
+path = "$(DOCS_SITE)/info_schema/v1/dbt.column_lineage.parquet"
+rows = duckdb.sql(f"select count(*) from read_parquet('{path}')").fetchall()[0][0]
+if rows == 0:
+    sys.exit("docs site has no column lineage: run uv run dbt login, then make market-docs")
+print(f"docs site OK: {rows} column-lineage rows")
+endef
+export LINEAGE_CHECK
+
+market-docs:			## Strict docs site -> docs/dbt-docs (run `make market` first); fails without lineage
+	cd $(MARKET_DBT) && $(UV) dbt build --write-index --static-analysis strict
+	cd $(MARKET_DBT) && $(UV) dbt docs generate --no-compile --output-dir $(DOCS_SITE)
+	$(UV) --package lj-foundations python -c "$$LINEAGE_CHECK"
