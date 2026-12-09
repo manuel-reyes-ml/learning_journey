@@ -1,12 +1,12 @@
 -- 1) Open for inspection (read-only)
-ATTACH 'FOUNDATIONS/DBT/MARKET_REHEARSAL/MARKET.DUCKDB' AS REHEARSAL (READ_ONLY);
+attach 'foundations/dbt/market_rehearsal/market.duckdb' as rehearsal (read_only);
 
 -- 2) Look around
 -- SUMMARIZE rehearsal.main.your_model;
-SELECT * FROM rehearsal.main.your_model LIMIT 20;
+select * from rehearsal.main.your_model limit 20;
 
 -- 3) Release the lock before dbt build
-DETACH REHEARSAL
+detach rehearsal
 
 
 -- Run one statement at a time through the extension; Cmd+Shift+P → type “DuckDB” shows
