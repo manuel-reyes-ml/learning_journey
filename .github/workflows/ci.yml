@@ -43,8 +43,9 @@ jobs:
         with:
           persist-credentials: false # CI never pushes; don't leave the token in .git/config
 
-      # Installs the uv tool on the runner (and Python, via python-version), with a
-      # download cache so later runs are faster.
+      # Installs the uv tool on the runner, with a download cache so later runs are
+      # faster. No python-version input: uv reads .python-version (3.14), the repo's
+      # one Python pin, and installs that interpreter when `uv sync` first needs it.
       - name: Install uv
         uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
         with:
@@ -70,6 +71,14 @@ jobs:
         # --no-sync keeps the dev-only env. Local `language: system` hooks run with the
         # python3 that `uv run` puts first on PATH: the .venv's, with no project
         # packages installed — which is why every hook script stays stdlib-only.
+        #
+        # SKIP: the two dbt hooks need dbt, which this dev-only env doesn't have.
+        # The `dbt` job below runs the same Make targets (dbt-check; market-unit's
+        # unit tests inside `make market`), so CI stays a superset of the hooks.
+        # (dbt-unit-tests is a pre-push hook, which `run --all-files` already skips;
+        # it's listed so the intent is explicit.)
+        env:
+          SKIP: dbt-check,dbt-unit-tests
         run: uv run --no-sync pre-commit run --all-files --show-diff-on-failure
 
   # ---------------------------------------------------------------------------
@@ -125,3 +134,58 @@ jobs:
       # Not a workspace member: tests for the harness generators in scripts/.
       - name: Tests - scripts (harness generators)
         run: uv run pytest scripts/tests
+
+  # ---------------------------------------------------------------------------
+  # dbt — market_rehearsal end to end on synthetic data (DBT_GUIDE.md §12).
+  #
+  # The authoritative dbt gate. It runs everything the dbt hooks run, plus what
+  # no hook runs:
+  #   1. make dbt-check  -> dbt parse + dbt lint           (= the dbt-check hook)
+  #   2. make market     -> generate -> load -> [empty pass: new DB] -> dbt build.
+  #      `dbt build` runs, in lineage order, each model's unit tests
+  #      (= the dbt-unit-tests hook), then the model, then its data tests.
+  #      A failing unit test, contract or data test fails the PR.
+  #
+  # Baseline static analysis: DBT_ENV_STATIC_ANALYSIS is deliberately unset,
+  # because `dbt login` is interactive and CI has no session.
+  # The DuckDB file lives and dies on the runner; no data is committed, and the
+  # job needs no secrets.
+  # ---------------------------------------------------------------------------
+  dbt:
+    name: dbt (lint + build, DuckDB)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    env:
+      # Every `uv run` inside the Make targets asserts uv.lock is current, the
+      # same guarantee `uv sync --locked` gives the install step.
+      UV_LOCKED: "1"
+      # ...and uses the environment the install step built, as is. Without this,
+      # the first `uv run` from the repo root syncs the ROOT project and adds its
+      # ~90 packages (Jupyter and friends) that no dbt step needs.
+      UV_NO_SYNC: "1"
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false # CI never pushes; don't leave the token in .git/config
+
+      # Like the lint job: Python comes from .python-version, not a second pin here.
+      - name: Install uv
+        uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
+        with:
+          enable-cache: true # keeps the built dbt wheel; the CDN is only hit when uv.lock changes
+
+      # Only the member that owns the dbt project: lj-foundations plus its default
+      # `dev` group, which includes the `dbt` group (128 packages, not the
+      # workspace's 222). The dbt binary is downloaded from public.cdn.getdbt.com
+      # on a cold cache.
+      - name: Install lj-foundations (with dbt)
+        run: uv sync --locked --package lj-foundations
+
+      - name: dbt parse + lint (same target as the dbt-check hook)
+        run: make dbt-check
+
+      - name: Generate, load, bootstrap and build (unit tests -> models -> data tests)
+        run: make market
