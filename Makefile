@@ -15,6 +15,9 @@ RECON_OUT := $(CURDIR)/data_test_recontoy
 PARTICIPANTS ?= 50  # lets you run make docker-run PARTICIPANTS=200 without editing the file.
 
 MARKET_DBT := foundations/dbt/market_rehearsal
+# Where market-load writes the DuckDB (learning_journey.paths.MARKET_DB, resolved from
+# the repo root). Set LJ_MARKET_DB to an absolute path to move it, as Docker does.
+MARKET_DB  := $(or $(LJ_MARKET_DB),$(MARKET_DBT)/market.duckdb)
 # Published dbt docs site (GitHub Pages serves main:/docs). Absolute, because the
 # dbt commands run from inside MARKET_DBT.
 DOCS_SITE := $(CURDIR)/docs/dbt-docs
@@ -27,7 +30,8 @@ CODE_PATHS := foundations scripts llm-api-smoke-test $(SPELLER)
 .PHONY: help sync hooks hooks-run hooks-update claude-agents claude-agents-check claude-rules \
 		claude-rules-check claude-rules-list lint format test claude-gen opencode-agents \
 		opencode-agents-check opencode-agents-list harness-gen harness-check docker-build docker-run \
-		docker-stop docker-remove market-gen market-load market-build market dbt-check market-docs
+		docker-stop docker-remove market-gen market-load market-build market-bootstrap market \
+		dbt-check market-unit market-docs
 
 help:  					## Show the available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -40,7 +44,7 @@ sync:  					## Install every workspace member and every dependency group
 
 # --- git hooks ---------------------------------------------------------------
 
-hooks:  				## Install pre-commit into .git/hooks (pre-commit + commit-msg stages)
+hooks:  				## Install pre-commit into .git/hooks (pre-commit + commit-msg + pre-push stages)
 	$(PRE_COMMIT) install --install-hooks
 
 hooks-run:  			## Run every hook against every file
@@ -137,13 +141,37 @@ market-load:			## Load bars + events into market.duckdb (raw_market schema)
 market-build:			## dbt build from the project folder (the same folder the extension uses)
 	cd $(MARKET_DBT) && $(UV) dbt build --profiles-dir .
 
-market: 				## Full pipeline: generate -> load -> build (always in this order)
-	$(MAKE) market-gen
-	$(MAKE) market-load
+# dbt runs an incremental model's unit tests BEFORE it builds the model, and those
+# tests read the model's own table (`this`). In a NEW DuckDB (a fresh clone, every CI
+# run) that table doesn't exist yet and the unit test errors. So `make market` checks
+# for the DB file before loading: only when it's new does it first create every model
+# with zero rows (market-bootstrap); fct_market__rvol's empty-table guard then turns
+# the real build into a full load. An existing dev DB skips that pass, so your dev
+# build never goes through an empty state.
+# Added an incremental model with unit tests to an existing DB? Run
+# `make market-bootstrap` once, then `make market-build`.
+market-bootstrap:		## Create every model's table/view with zero rows (dbt run --empty)
+	cd $(MARKET_DBT) && $(UV) dbt run --empty --profiles-dir .
+
+market: 				## Full pipeline: generate -> load -> [empty pass, new DB only] -> build
+	@new_db=0; [ -f "$(MARKET_DB)" ] || new_db=1; \
+	$(MAKE) market-gen && $(MAKE) market-load && \
+	if [ $$new_db = 1 ]; then \
+		echo "market: new DuckDB ($(MARKET_DB)), creating every model empty first"; \
+		$(MAKE) market-bootstrap; \
+	fi && \
 	$(MAKE) market-build
 
 dbt-check:				## dbt parse + dbt lint for market_rehearsal (no warehouse needed)
 	cd $(MARKET_DBT) && $(UV) dbt parse && $(UV) dbt lint
+
+# What the pre-push hook runs. Unit tests read the tested model's parents (and an
+# incremental model's own table) from the warehouse, so they need a built dev DB.
+# Without one, stop with the fix instead of a long dbt "relation not found" error.
+market-unit:			## dbt unit tests only (pre-push hook); needs a built DB: make market
+	@test -f "$(MARKET_DB)" \
+		|| { echo "market-unit: no DuckDB at $(MARKET_DB). Run 'make market' once, then push again."; exit 1; }
+	cd $(MARKET_DBT) && $(UV) dbt test --select "test_type:unit" --profiles-dir .
 
 # Strict static analysis needs `uv run dbt login`. Without a login dbt quietly falls
 # back to baseline, and the site ships with no column lineage (the 20 Nov publish
