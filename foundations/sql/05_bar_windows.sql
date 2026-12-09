@@ -2,6 +2,7 @@
 
 -- A view stores only the query, not the data. In my test I added a row to the CSV after creating
 -- the view, and the next query saw it right away. A TABLE would have kept the old copy.
+-- See 'SET VARIABLE...' in week05_bar_windows.ipynb
 CREATE VIEW bars AS FROM read_csv(getvariable('bars_csv'));
 
 -- Daily return, overnight gap, next open — and the RVOL leak, side by side
