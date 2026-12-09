@@ -978,14 +978,29 @@ hook, the secret scanners included. A commit that touches only the site
 `detect-private-key` and gitleaks entirely. That breaks the guide's own rule:
 *a scanner with holes in it is a scanner you cannot cite.*
 
-### Proposed: a `dbt-check` hook (probe item e)
+### Adopted: two dbt hooks, two speeds
+
+Where each kind of dbt check runs, and why:
+
+| Check | pre-commit (commit) | pre-commit (push) | CI | Production |
+|---|---|---|---|---|
+| `dbt parse` + `dbt lint` | ✅ `dbt-check` | — | ✅ `make dbt-check` | — |
+| Unit tests (logic, static inputs) | — | ✅ `dbt-unit-tests` | ✅ inside `dbt build` | ❌ excluded |
+| Data tests (the data itself) | — | — | ✅ inside `dbt build` | ✅ every run |
+
+- **Unit tests run at push, not commit.** The standard keeps linters at commit
+  and tests at push, so committing stays fast.
+- **Data tests are never a hook.** They need a full build on real (here:
+  synthetic) data, so they belong to CI and to every production build.
+- **Unit tests never run in production.** Their inputs are static; in a prod
+  job use `dbt build --exclude-resource-type unit_test`.
 
 ```yaml
-  # ---------------------------------------------------------------------------
-  # dbt — parse + lint. Same shape as the claude-*-check hooks: one Make
-  # target, no file args, only runs when the dbt project changes.
-  # Config lives in .sqlfluff and dbt_project.yml, never in args:.
-  # ---------------------------------------------------------------------------
+default_install_hook_types: [pre-commit, commit-msg, pre-push]
+# Hooks with no `stages:` run at every installed stage. Default them to commit
+# time, or every hook runs again at commit-msg and at push.
+default_stages: [pre-commit]
+
   - repo: local
     hooks:
       - id: dbt-check
@@ -993,23 +1008,31 @@ hook, the secret scanners included. A commit that touches only the site
         entry: make dbt-check
         language: system
         pass_filenames: false
-        files: ^foundations/dbt/market_rehearsal/.*\.(sql|ya?ml)$
+        files: ^foundations/dbt/market_rehearsal/(.*\.(sql|ya?ml|csv)|\.sqlfluff)$
+      - id: dbt-unit-tests
+        name: dbt unit tests (market_rehearsal)
+        entry: make market-unit
+        language: system
+        pass_filenames: false
+        stages: [pre-push]
+        files: ^foundations/dbt/market_rehearsal/(.*\.(sql|ya?ml|csv)|\.sqlfluff)$
 ```
 
 - **`dbt parse`** catches broken YAML, bad `ref()`s and Jinja errors with no
-  warehouse involved.
-- **`dbt lint`** checks SQL against `.sqlfluff`. By default, violations of
-  rules without an autofix show as warnings and don't fail the command;
-  violations `--fix` can repair fail it. Promote a warning to an error with
-  `flags: warn_error_options:` in `dbt_project.yml`.
-- **`language: system` + `make`:** the hook and you run the same spelling, and
-  `uv run` inside the target uses the pinned dbt.
-- **CI runs it too,** because the CI `lint` job runs
-  `pre-commit run --all-files`. CI stays a superset by construction.
-
-⚠️ Before adopting it, confirm on your Mac that both commands run without
-building anything and finish in a few seconds. A slow hook gets skipped, and
-a skipped hook protects nothing.
+  warehouse involved. **`dbt lint`** checks SQL against `.sqlfluff`; rules
+  without an autofix only warn. Promote one with `flags: warn_error_options:`.
+- **`market-unit`** runs `dbt test --select "test_type:unit"` against your
+  built dev DuckDB, because unit tests read the tested model's parents (and an
+  incremental model's own table) from the warehouse. With no DuckDB file it
+  stops and tells you to run `make market`.
+- **`default_stages: [pre-commit]` matters.** Without it, adding the pre-push
+  shim makes every unstaged hook run again at push, where `ruff-check --fix`
+  could rewrite files mid-push (tested with pre-commit 4.7).
+- **Re-run `make hooks` after pulling this change.** Without that, the pre-push
+  shim isn't installed and the unit-test hook never runs.
+- **CI's `lint` job SKIPs both dbt hooks** (`SKIP: dbt-check,dbt-unit-tests`):
+  its environment has only the root `dev` group, so it has no dbt. The `dbt`
+  job runs the same Make targets, so CI stays a superset of the hooks.
 
 ---
 
@@ -1023,49 +1046,45 @@ installs dbt, and so already depends on `public.cdn.getdbt.com`**. While that
 job is green, the runners can reach it. `enable-cache: true` keeps the built
 wheel between runs, so a CDN outage only bites when `uv.lock` changes.
 
-### Proposed: a `dbt` job
+### Adopted: a `dbt` job
+
+A separate job, parallel to `tests`, so a dbt failure is reported as a dbt
+failure. Full YAML in `.github/workflows/ci.yml`; the steps:
 
 ```yaml
-  # ---------------------------------------------------------------------------
-  # dbt — build the market rehearsal end to end on synthetic data.
-  #
-  # Baseline static analysis: DBT_ENV_STATIC_ANALYSIS is deliberately unset,
-  # because `dbt login` is interactive and CI has no session. Strict in CI
-  # waits on a working service token (CORRECTION 66 probe item g).
-  #
-  # `make market` is the same spelling used locally: generate -> load -> build.
-  # The DuckDB file lives and dies inside the runner; no data is committed.
-  # ---------------------------------------------------------------------------
-  dbt:
-    name: dbt build (DuckDB, baseline)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-
+    env:
+      UV_LOCKED: "1"           # every `uv run` in Make asserts uv.lock is current
+      UV_NO_SYNC: "1"          # ...and never re-syncs the root project's packages
     steps:
-      - name: Check out code
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-
-      - name: Install uv and set Python 3.14
-        uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
-        with:
-          python-version: "3.14"
-          enable-cache: true
-
-      - name: Install workspace
-        run: uv sync --all-packages --all-groups --locked
-
-      - name: Generate, load and build (synthetic data)
-        run: make market
+      # checkout + setup-uv: same SHA pins as the other jobs; Python from .python-version
+      - run: uv sync --locked --package lj-foundations   # dbt group comes via `dev`
+      - run: make dbt-check    # = the dbt-check hook
+      - run: make market       # generate -> load -> bootstrap -> dbt build
 ```
 
 **Key choices:**
 
-- **`dbt build`** (inside `make market`): tests and contracts gate every model.
-  A failing data test fails the PR.
-- **`--locked`**, as everywhere else ([`UV_GUIDE.md` §7](UV_GUIDE.md#7-ci-with-uv)).
-- **Same SHA-pinned actions** as the existing jobs.
-- **No secrets.** DuckDB on synthetic data needs none, so the job has nothing
-  to leak.
+- **`dbt build`** (inside `make market`) runs, in lineage order, each model's
+  unit tests, then the model, then its data tests. A failing unit test,
+  contract or data test fails the PR.
+- **An empty pass, only for a new DuckDB.** dbt runs an incremental model's
+  unit tests *before* building it, and those tests read the model's own table.
+  In a new DuckDB (every CI run, every fresh clone) that table doesn't exist and
+  the test errors. So `make market` checks for the DB file first and, only when
+  it's new, runs `make market-bootstrap` (`dbt run --empty`) before the build;
+  `fct_market__rvol`'s empty-table guard then turns the real build into a full
+  load (verified: identical to `--full-refresh`). An existing dev DB skips the
+  pass. Added an incremental model with unit tests to an existing DB? Run
+  `make market-bootstrap` once.
+- **Only `lj-foundations` is installed,** the member that owns the dbt project,
+  with `UV_NO_SYNC` so Make's `uv run` calls don't pull in the root project's
+  packages.
+- **Baseline static analysis:** `DBT_ENV_STATIC_ANALYSIS` stays unset, because
+  `dbt login` is interactive and CI has no session.
+- **Same SHA-pinned actions and `persist-credentials: false`** as the existing
+  jobs. **No secrets:** DuckDB on synthetic data needs none.
+- **Licence:** dbt v2 is free to install and run, CI included; `dbt-oss` stays
+  the fallback below only if that ever changes.
 
 ### Running strict in CI
 
@@ -1107,15 +1126,20 @@ market-load:			## Load bars + events into market.duckdb (raw_market schema)
 market-build:			## dbt build from the project folder (the same folder the extension uses)
 	cd $(MARKET_DBT) && $(UV) dbt build --profiles-dir .
 
-market: 				## Full pipeline: generate -> load -> build (always in this order)
-	$(MAKE) market-gen
-	$(MAKE) market-load
-	$(MAKE) market-build
+market-bootstrap:		## Create every model's table/view with zero rows (dbt run --empty)
+	cd $(MARKET_DBT) && $(UV) dbt run --empty --profiles-dir .
 
-# --- proposed ---------------------------------------------------------------
+market: 				## Full pipeline: generate -> load -> [empty pass, new DB only] -> build
+	@new_db=0; [ -f "$(MARKET_DB)" ] || new_db=1; \
+	$(MAKE) market-gen && $(MAKE) market-load && \
+	if [ $$new_db = 1 ]; then $(MAKE) market-bootstrap; fi && \
+	$(MAKE) market-build
 
 dbt-check:				## dbt parse + lint for market_rehearsal (pre-commit + CI)
 	cd $(MARKET_DBT) && $(UV) dbt parse && $(UV) dbt lint
+
+market-unit:			## dbt unit tests only (pre-push hook); needs a built DB: make market
+	cd $(MARKET_DBT) && $(UV) dbt test --select "test_type:unit" --profiles-dir .
 
 market-docs:			## Build the strict docs site into docs/dbt-docs for GitHub Pages
 	cd $(MARKET_DBT) && DBT_ENV_STATIC_ANALYSIS=strict \
