@@ -1,0 +1,170 @@
+# -----------------------------------------------------------------------------
+# UNIT TESTS: check the SQL logic on small hand-made inputs, before the model
+# is built (data tests check the built data AFTER). Same file as the model, so
+# the logic and its proof sit together. Only the columns the model uses need
+# values; dbt fills the others with null. `expect` lists only the columns you
+# want compared.
+# -----------------------------------------------------------------------------
+unit_tests:
+  - name: fct_market__event_entries_picks_first_session_after_acceptance
+    description: "After-close, exactly-at-open, pre-market and no-later-session cases."
+    model: fct_market__event_entries
+    given:
+      - input: ref('stg_market__insider_events')
+        format: dict
+        rows:
+          - { event_id: E1, ticker: ALFA, accepted_at: "2026-01-05 18:00:00" } # after close -> next day
+          - { event_id: E2, ticker: ALFA, accepted_at: "2026-01-06 09:30:00" } # at the open -> NOT that open
+          - { event_id: E3, ticker: ALFA, accepted_at: "2026-01-05 08:00:00" } # pre-market -> same day
+          - { event_id: E4, ticker: ALFA, accepted_at: "2026-01-07 16:30:00" } # no later session -> null
+      - input: ref('int_bars_mapped_to_session_opens')
+        format: dict
+        rows:
+          - {
+              ticker: ALFA,
+              session_date: "2026-01-05",
+              session_open_at: "2026-01-05 09:30:00",
+            }
+          - {
+              ticker: ALFA,
+              session_date: "2026-01-06",
+              session_open_at: "2026-01-06 09:30:00",
+            }
+          - {
+              ticker: ALFA,
+              session_date: "2026-01-07",
+              session_open_at: "2026-01-07 09:30:00",
+            }
+    expect:
+      format: dict
+      rows:
+        - { event_id: E1, entry_session: "2026-01-06" }
+        - { event_id: E2, entry_session: "2026-01-07" }
+        - { event_id: E3, entry_session: "2026-01-05" }
+        - { event_id: E4, entry_session: null }
+
+  # Unit tests for fct_market__rvol: one test per business rule.
+  # Fixtures (CSV) live in tests/fixtures/. Empty CSV cells are NULL.
+  # Every test pins is_incremental and the two vars, so changing project defaults
+  # never silently changes what a test checks.
+  # Run: dbt test --select "fct_market__rvol,test_type:unit"
+
+  # ── Rule 1: core calculation ───────────────────────────────────────────────
+  - name: fct_market__rvol__core_calculation
+    description: >
+      RVOL = volume / average of the previous 20 sessions. The current session is
+      excluded from its own average, the first 20 sessions are NULL (warm-up), and
+      the result is rounded to 2 decimals. Day 21: 300 / 100 = 3.00.
+      Day 22: the window becomes 19 x 100 + 300 = 2200, avg 110, so 333 / 110 = 3.03.
+    model: fct_market__rvol
+    overrides:
+      macros:
+        is_incremental: false
+      vars:
+        rvol_reprocess_days: 5
+        rvol_lookback_days: 60
+    given:
+      - input: ref('stg_market__bars')
+        format: csv
+        fixture: fct_market__rvol__core_calc__bars
+    expect:
+      format: csv
+      fixture: fct_market__rvol__core_calc__expected
+
+  # ── Rule 2: each ticker has its own window ────────────────────────────────
+  - name: fct_market__rvol__tickers_do_not_share_windows
+    description: >
+      BBB's 1,000,000-share bars on the same dates must not leak into AAA's average
+      (window is partitioned by ticker). AAA day 21: 200 / 100 = 2.00; BBB stays NULL
+      because it has fewer than 20 prior sessions.
+    model: fct_market__rvol
+    overrides:
+      macros:
+        is_incremental: false
+      vars:
+        rvol_reprocess_days: 5
+        rvol_lookback_days: 60
+    given:
+      - input: ref('stg_market__bars')
+        format: csv
+        fixture: fct_market__rvol__ticker_isolation__bars
+    expect:
+      format: csv
+      fixture: fct_market__rvol__ticker_isolation__expected
+
+  # ── Rule 3: zero average returns NULL, not an error ───────────────────────
+  - name: fct_market__rvol__zero_average_returns_null
+    description: >
+      20 sessions of zero volume give an average of 0. RVOL must be NULL
+      (nullif guard), never a division-by-zero error or infinity.
+    model: fct_market__rvol
+    overrides:
+      macros:
+        is_incremental: false
+      vars:
+        rvol_reprocess_days: 5
+        rvol_lookback_days: 60
+    given:
+      - input: ref('stg_market__bars')
+        format: csv
+        fixture: fct_market__rvol__zero_avg__bars
+    expect:
+      format: csv
+      fixture: fct_market__rvol__zero_avg__expected
+
+  # ── Rule 4: incremental run writes only the output window ─────────────────
+  - name: fct_market__rvol__incremental_writes_only_output_window
+    description: >
+      Table already loaded through 2026-01-31, so with rvol_reprocess_days = 5 the run
+      must emit only sessions from 2026-01-26 onward. Those rows still get full
+      20-session averages, which proves the lookback rows were read but not written.
+      The spike on 2026-02-04 (500 / 100) gives 5.00.
+    model: fct_market__rvol
+    overrides:
+      macros:
+        is_incremental: true
+      vars:
+        rvol_reprocess_days: 5
+        rvol:lookback_days: 60
+    given:
+      - input: ref('stg_market__bars')
+        format: csv
+        fixture: fct_market__rvol__incremental__bars
+      - input: this # current contents of fct_market__rvol
+        format: dict
+        rows:
+          - { ticker: AAA, session_date: 2026-01-30 }
+          - { ticker: AAA, session_date: 2026-01-31 }
+    expect: # what gets inserted (delete+insert), not the final table
+      format: csv
+      fixture: fct_market__rvol__incremental__expected
+
+  # ── Rule 5: incremental run on an empty table rebuilds everything ─────────
+  - name: fct_market__rvol__incremental_empty_target_rebuilds_all
+    description: >
+      If the table exists but is empty, max(session_date) is NULL. The coalesce guard
+      must fall back to 1900-01-01 so every row is emitted, not zero rows.
+      Only ticker and session_date are checked: this rule is about which rows come out.
+    model: fct_market__rvol
+    overrides:
+      macros:
+        is_incremental: true
+      vars:
+        rvol_reprocess_days: 5
+        rvol_lookback_days: 60
+    given:
+      - input: ref('stg_market__bars')
+        format: dict
+        rows:
+          - { ticker: AAA, session_date: 2026-01-01, volume: 100 }
+          - { ticker: AAA, session_date: 2026-01-02, volume: 100 }
+          - { ticker: AAA, session_date: 2026-01-03, volume: 100 }
+      - input: this
+        format: dict
+        rows: []
+    expect:
+      format: dict
+      rows:
+        - { ticker: AAA, session_date: 2026-01-01 }
+        - { ticker: AAA, session_date: 2026-01-02 }
+        - { ticker: AAA, session_date: 2026-01-03 }
