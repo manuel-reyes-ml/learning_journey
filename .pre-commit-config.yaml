@@ -8,6 +8,8 @@
 #   uv tool install pre-commit --with pre-commit-uv
 #   pre-commit run --all-files     # inspect the blast radius first
 #   make hooks                     # == pre-commit install --install-hooks
+#                                  # (installs the pre-commit, commit-msg AND pre-push shims;
+#                                  #  re-run it after pulling this file, or pre-push stays off)
 #
 # Maintenance:
 #   pre-commit autoupdate --freeze # resolve tags -> SHAs, mitigates version drift
@@ -21,9 +23,16 @@
 
 minimum_pre_commit_version: "3.2.0"
 
-# A plain `pre-commit install` wires BOTH stages, so the commit-msg hook below
-# is actually installed rather than silently skipped.
-default_install_hook_types: [pre-commit, commit-msg]
+# A plain `pre-commit install` wires ALL THREE stages, so the commit-msg and
+# pre-push hooks below are actually installed rather than silently skipped.
+default_install_hook_types: [pre-commit, commit-msg, pre-push]
+
+# A hook with no `stages:` runs at EVERY installed stage. Without this line each
+# such hook ran twice per commit (pre-commit and commit-msg) and would now run a
+# third time at push, where `ruff-check --fix` could rewrite files mid-push. So
+# hooks default to commit time; push-time hooks opt in with `stages: [pre-push]`.
+# (Upstream hooks whose own manifest lists pre-push still run there, harmlessly.)
+default_stages: [pre-commit]
 
 repos:
   # ---------------------------------------------------------------------------
@@ -128,6 +137,41 @@ repos:
     hooks:
       - id: nbstripout
         exclude: ^courses/
+
+  # ---------------------------------------------------------------------------
+  # dbt — market_rehearsal (docs/guides/DBT_GUIDE.md §11).
+  #
+  # Two speeds, the same split the rest of this file uses: fast static checks at
+  # commit time, tests at push time.
+  #   dbt-check       pre-commit  dbt parse + dbt lint. No warehouse; seconds.
+  #   dbt-unit-tests  pre-push    dbt unit tests against your built dev DuckDB.
+  # Data tests are deliberately NOT a hook. They test data, not logic, so they
+  # need a full build: they run in CI's dbt job (`make market`) and in every
+  # production build. Unit tests are the opposite: static inputs, so they run
+  # here and in CI, and never in production.
+  #
+  # Both entries are Make targets: the hook, you and CI type the same command.
+  # CI's lint job SKIPs both (its environment has no dbt); CI's dbt job runs the
+  # same targets, so CI is still a superset of these hooks.
+  #
+  # files: only pay the cost when the dbt project changes. pass_filenames: false
+  # because dbt reads the whole project, not one file.
+  # ---------------------------------------------------------------------------
+  - repo: local
+    hooks:
+      - id: dbt-check
+        name: dbt parse + lint (market_rehearsal)
+        entry: make dbt-check
+        language: system
+        pass_filenames: false
+        files: ^foundations/dbt/market_rehearsal/(.*\.(sql|ya?ml|csv)|\.sqlfluff)$
+      - id: dbt-unit-tests
+        name: dbt unit tests (market_rehearsal)
+        entry: make market-unit
+        language: system
+        pass_filenames: false
+        stages: [pre-push]
+        files: ^foundations/dbt/market_rehearsal/(.*\.(sql|ya?ml|csv)|\.sqlfluff)$
 
   # ---------------------------------------------------------------------------
   # Tier C — Conventional Commits, enforced rather than merely declared.
