@@ -7,9 +7,13 @@
 # in the failure message of the claude-agents-check hook — this file is what
 # makes that instruction real.
 
-UV ?= uv run
-PYTHON ?= $(UV) python
-PRE_COMMIT ?= $(UV) pre-commit
+# Not named UV: uv sets UV (the path to its own binary) for every process it starts.
+# Under `uv run pre-commit` (make hooks-run) that value would win over `?=` here, and
+# hooks would run `/path/to/uv dbt ...` ("unrecognized subcommand"). Also not UV_*:
+# that prefix belongs to uv's own settings (UV_LOCKED, UV_NO_SYNC, ...).
+UVRUN ?= uv run
+PYTHON ?= $(UVRUN) python
+PRE_COMMIT ?= $(UVRUN) pre-commit
 
 RECON_OUT := $(CURDIR)/data_test_recontoy
 PARTICIPANTS ?= 50  # lets you run make docker-run PARTICIPANTS=200 without editing the file.
@@ -94,10 +98,10 @@ harness-check: claude-agents-check claude-rules-check opencode-agents-check  ## 
 # If one changes, change the other.
 
 lint:					## Lint the real code paths
-	$(UV) ruff check $(CODE_PATHS)
+	$(UVRUN) ruff check $(CODE_PATHS)
 
 format:					## Format the real code paths
-	$(UV) ruff format $(CODE_PATHS)
+	$(UVRUN) ruff format $(CODE_PATHS)
 
 # --- tests -------------------------------------------------------------------
 # One invocation per workspace member, on purpose. pytest reads exactly ONE
@@ -105,10 +109,10 @@ format:					## Format the real code paths
 # [tool.pytest.ini_options] and collide their identically-named `tests` packages.
 
 test:					## Run every workspace member's test suite
-	$(UV) pytest llm-api-smoke-test/tests
-	$(UV) pytest $(SPELLER)/tests
-	$(UV) pytest foundations/tests
-	$(UV) pytest scripts/tests
+	$(UVRUN) pytest llm-api-smoke-test/tests
+	$(UVRUN) pytest $(SPELLER)/tests
+	$(UVRUN) pytest foundations/tests
+	$(UVRUN) pytest scripts/tests
 
 # --- Docker image -------------------------------------------------------------
 
@@ -136,10 +140,10 @@ market-gen:				## Generate bars + events CSVs and the gen_manifest seed
 	$(PYTHON) foundations/src/learning_journey/scripts/gen_market_seed.py
 
 market-load:			## Load bars + events into market.duckdb (raw_market schema)
-	$(UV) load-market-seed
+	$(UVRUN) load-market-seed
 
 market-build:			## dbt build from the project folder (the same folder the extension uses)
-	cd $(MARKET_DBT) && $(UV) dbt build --profiles-dir .
+	cd $(MARKET_DBT) && $(UVRUN) dbt build --profiles-dir .
 
 # dbt runs an incremental model's unit tests BEFORE it builds the model, and those
 # tests read the model's own table (`this`). In a NEW DuckDB (a fresh clone, every CI
@@ -151,7 +155,7 @@ market-build:			## dbt build from the project folder (the same folder the extens
 # Added an incremental model with unit tests to an existing DB? Run
 # `make market-bootstrap` once, then `make market-build`.
 market-bootstrap:		## Create every model's table/view with zero rows (dbt run --empty)
-	cd $(MARKET_DBT) && $(UV) dbt run --empty --profiles-dir .
+	cd $(MARKET_DBT) && $(UVRUN) dbt run --empty --profiles-dir .
 
 market: 				## Full pipeline: generate -> load -> [empty pass, new DB only] -> build
 	@new_db=0; [ -f "$(MARKET_DB)" ] || new_db=1; \
@@ -163,7 +167,7 @@ market: 				## Full pipeline: generate -> load -> [empty pass, new DB only] -> b
 	$(MAKE) market-build
 
 dbt-check:				## dbt parse + dbt lint for market_rehearsal (no warehouse needed)
-	cd $(MARKET_DBT) && $(UV) dbt parse && $(UV) dbt lint
+	cd $(MARKET_DBT) && $(UVRUN) dbt parse && $(UVRUN) dbt lint
 
 # What the pre-push hook runs. Unit tests read the tested model's parents (and an
 # incremental model's own table) from the warehouse, so they need a built dev DB.
@@ -171,7 +175,7 @@ dbt-check:				## dbt parse + dbt lint for market_rehearsal (no warehouse needed)
 market-unit:			## dbt unit tests only (pre-push hook); needs a built DB: make market
 	@test -f "$(MARKET_DB)" \
 		|| { echo "market-unit: no DuckDB at $(MARKET_DB). Run 'make market' once, then push again."; exit 1; }
-	cd $(MARKET_DBT) && $(UV) dbt test --select "test_type:unit" --profiles-dir .
+	cd $(MARKET_DBT) && $(UVRUN) dbt test --select "test_type:unit" --profiles-dir .
 
 # Strict static analysis needs `uv run dbt login`. Without a login dbt quietly falls
 # back to baseline, and the site ships with no column lineage (the 20 Nov publish
@@ -187,6 +191,6 @@ endef
 export LINEAGE_CHECK
 
 market-docs:			## Strict docs site -> docs/dbt-docs (run `make market` first); fails without lineage
-	cd $(MARKET_DBT) && $(UV) dbt build --write-index --static-analysis strict
-	cd $(MARKET_DBT) && $(UV) dbt docs generate --no-compile --output-dir $(DOCS_SITE)
-	$(UV) --package lj-foundations python -c "$$LINEAGE_CHECK"
+	cd $(MARKET_DBT) && $(UVRUN) dbt build --write-index --static-analysis strict
+	cd $(MARKET_DBT) && $(UVRUN) dbt docs generate --no-compile --output-dir $(DOCS_SITE)
+	$(UVRUN) --package lj-foundations python -c "$$LINEAGE_CHECK"
