@@ -4,6 +4,11 @@
 # the logic and its proof sit together. Only the columns the model uses need
 # values; dbt fills the others with null. `expect` lists only the columns you
 # want compared.
+# When a test fails, dbt prints a table showing which expected rows differed
+# from the actual ones.
+# -----------------------------------------------------------------------------
+# dbt recommends unit tests for complex SQL logic: regex, date math, window
+# functions, case when with many branches, and for high-criticality models.
 # -----------------------------------------------------------------------------
 unit_tests:
   - name: fct_market__event_entries_picks_first_session_after_acceptance
@@ -43,11 +48,27 @@ unit_tests:
         - { event_id: E3, entry_session: "2026-01-05" }
         - { event_id: E4, entry_session: null }
 
+  # -----------------------------------------------------------------------------
   # Unit tests for fct_market__rvol: one test per business rule.
   # Fixtures (CSV) live in tests/fixtures/. Empty CSV cells are NULL.
   # Every test pins is_incremental and the two vars, so changing project defaults
   # never silently changes what a test checks.
   # Run: dbt test --select "fct_market__rvol,test_type:unit"
+  # -----------------------------------------------------------------------------
+  # Always set is_incremental in an incremental model's tests, and test both modes.
+  # In incremental mode, the this input stands in for the table's current contents.
+  # The expected rows are the result of the materialization (what gets inserted or
+  # merged), not the final table after the merge.
+  #
+  # Fix the vars in every test (rvol_reprocess_days, rvol_lookback_days). If someone
+  # changes the project defaults later, the tests still check the same thing.
+  #
+  # Use CSV files for long inputs and inline YAML for short ones. dbt reads fixture
+  # files from the tests/fixtures directory (or the configured test-paths location).
+  # An empty cell in a fixture CSV means NULL; the tests confirmed this. You can also
+  # check just the columns that matter: when using the dict or csv format, you only have
+  # to define the mock data for the columns relevant to you.
+  # -----------------------------------------------------------------------------
 
   # ── Rule 1: core calculation ───────────────────────────────────────────────
   - name: fct_market__rvol__core_calculation
