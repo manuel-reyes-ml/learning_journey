@@ -50,6 +50,28 @@ sources:
             data_tests: [unique, not_null]
           - name: ticker
             data_tests: [not_null]
+      - name: security_master
+        description: >
+          The vendor's security master: one row per security, and the vendor
+          overwrites the whole file on every delivery, so the table only ever
+          shows TODAY. snap_market__security_master keeps the history.
+        # These tests also guard the snapshot: in `dbt build` a failing test on
+        # this source SKIPS the snapshot, so bad rows never enter the history.
+        columns:
+          - name: security_id
+            description: "Vendor's permanent id. Unlike a ticker, it never changges or gets reused."
+            data_tests: [unique, not_null]
+          - name: ticker
+            data_tests: [not_null]
+          - name: listing_status
+            data_tests:
+              - not_null
+              - accepted_values:
+                  arguments:
+                    values: ["active", "delisted"]
+          - name: updated_at
+            description: "Vendor's last-modified time (ET, naive): the snapshot's change clock."
+            data_tests: [not_null]
 
 # --- What a PII column looks like (DataVault, not this project) ---------------
 #   tables:
