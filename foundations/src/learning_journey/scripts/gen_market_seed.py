@@ -44,6 +44,7 @@ class GenArgs:
 
     data_dir: Path
     seeds_dir: Path
+    vendor_day: int
 
 
 def trading_days(first: date, n: int) -> list[date]:
@@ -127,6 +128,79 @@ def make_events(
     return events, manifest
 
 
+def make_security_master(vendor_day: int) -> list[dict[str, Any]]:
+    """The vendor's security master as delivered on `vendor_day` (1 or 2).
+
+    One row per security. `security_id` is the vendor's permanent id (text, so its
+    leading zeros survive); the ticker is just an attribute and can change.
+
+    Day 2 PLANTS one change of each kind the snapshot must record:
+      ALFA -> ALFX  ticker change      -> vendor moves updated_at (vendor's clock)
+      CHRL          sector reclassified -> vendor moves updated_at
+      DLTA          delisting reported  -> listing_status + updated_at (vendor's clock)
+      ECHO          missing from file   -> nobody dates it: a hard delete (your clock)
+    BRVO does not change, so it must keep exactly one version.
+    """
+    first = datetime(2026, 1, 5, 6, 0, 0)  # before the first session's 09:30 open
+    rows: list[dict[str, Any]] = [
+        {
+            "security_id": f"0000000{n}-A",
+            "ticker": ticker,
+            "security_name": name,
+            "sector": sector,
+            "exchange": exchange,
+            "listing_status": "active",
+            "updated_at": first,
+        }
+        for n, ticker, name, sector, exchange in [
+            (101, "ALFA", "Alfa Holdings Inc", "Industrials", "NASDAQ"),
+            (202, "BRVO", "Bravo Biotech Inc", "Health Care", "NASDAQ"),
+            (303, "CHRL", "Charlie Systems Corp", "Information Technology", "NYSE"),
+            (404, "DLTA", "Delta Energy Co", "Energy", "NYSE"),
+            (505, "ECHO", "Echo Retail Inc", "Consumer Discretionary", "NASDAQ"),
+        ]
+    ]
+    if vendor_day == 1:
+        return rows
+
+    changes: dict[str, dict[str, str | datetime]] = {
+        "0000000101-A": {"ticker": "ALFX", "updated_at": datetime(2026, 3, 2, 6, 0, 0)},
+        "0000000303-A": {
+            "sector": "Communication Services",
+            "updateed_at": datetime(2026, 3, 16, 6, 0, 0),
+        },
+        "0000000404-A": {
+            "listing_status": "delisted",
+            "updated_at": datetime(2026, 4, 20, 16, 0, 0),  # after that day's close
+        },
+    }
+    # row | {...} builds a NEW dict: row's keys, overwritten by the change's keys.
+    # .get(..., {}) means "no change" for securities that are not in `changes`.
+    return [
+        row | changes.get(row["security_id"], {})
+        for row in rows
+        if row["security_id"] != DELISTED_BY_ABSENCE
+    ]
+
+
+def snapshot_expectations() -> dict[str, int]:
+    """Control totals the snapshot must hold after delivering day 1, then day 2.
+
+    Derived from the two deliveries, never typed by hand: every changed row is one
+    new version, every missing row is one deleted-marker row. A repeated day-2
+    delivery must add nothing, so the totals do not depend on how often it runs.
+    """
+    day1 = {r["security_id"]: r for r in make_security_master(1)}
+    day2 = {r["security_id"]: r for r in make_security_master(2)}
+    new_versions = sum(1 for sid, row in day2.items() if row != day1.get(sid))
+    deleted = len(day1.keys() - day2.keys())  # set difference on dict keys
+
+    return {
+        "expected_snap_rows": len(day1) + new_versions + deleted,
+        "expected_snap_deleted": deleted,
+    }
+
+
 def write_csv(path: Path, rows: list[dict[str, Any]]) -> Path:
     path.resolve().parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", newline="", encoding="utf-8") as f:
@@ -151,9 +225,20 @@ def main(argv: list[str] | None = None) -> None:
         default=MARKET_SEEDS_DIR,
         help=f"Directory to save seed data CSV files. Default: {MARKET_SEEDS_DIR}",
     )
+    parser.add_argument(
+        "--vendor-day",
+        type=int,
+        choices=VENDOR_DAYS,
+        default=1,
+        help="Which security-master delivery to write (1 = first, 2 = with changes). Default: 1",
+    )
 
     raw_args = parser.parse_args(argv)
-    args = GenArgs(data_dir=raw_args.data_dir, seeds_dir=raw_args.seeds_dir)
+    args = GenArgs(
+        data_dir=raw_args.data_dir,
+        seeds_dir=raw_args.seeds_dir,
+        vendor_day=raw_args.vendor_day,
+    )
 
     rng = random.Random(SEED)  # never the global random: reproducibility
     days = trading_days(FIRST_DAY, N_SESSIONS)
@@ -171,7 +256,14 @@ def main(argv: list[str] | None = None) -> None:
     f_path = write_csv(args.data_dir / "insider_events.csv", events)
     print(f"insider_events.csv created succesfully. Find it in: {f_path}")
 
-    f_path = write_csv(args.seeds_dir / "gen_manifest.csv", [manifest])
+    f_path = write_csv(args.data_dir / "security_master.csv", make_security_master(args.vendor_day))
+    print(
+        f"security_master.csv (vendor day {args.vendor_day}) created successfully. "
+        f"Find it in: {f_path}"
+    )
+
+    # dict | dict merges the two: the events' totals plus the snapshot's.
+    f_path = write_csv(args.seeds_dir / "gen_manifest.csv", [manifest | snapshot_expectations()])
     print(f"gen_manifest.csv created succesfully. Find it in: {f_path}")
 
 
