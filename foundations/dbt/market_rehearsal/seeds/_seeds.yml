@@ -2,14 +2,22 @@ seeds:
   - name: gen_manifest
     description: "Control totals the generator writes; dbt tests must agree with them."
     config:
-      column_types:         # every column set by hand; nothing guessed
+      column_types: # every column set by hand; nothing guessed
         seed: integer
         n_events: integer
         expected_unmatched: integer
+        expected_snap_rows: integer
+        expected_snap_deleted: integer
     columns:
       - name: seed
         data_tests: [not_null]
       - name: n_events
         data_tests: [not_null]
       - name: expected_unmatched
+        data_tests: [not_null]
+      - name: expected_snap_rows
+        description: "Snapshot rows after vendor day 1 -> day 2 (read only by the scenarion test)."
+        data_tests: [not_null]
+      - name: expected_snap_deleted
+        description: "Deleted-marker rows after vendor day 1 -> day 2."
         data_tests: [not_null]
