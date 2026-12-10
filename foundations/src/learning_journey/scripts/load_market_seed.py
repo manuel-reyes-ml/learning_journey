@@ -384,6 +384,8 @@ def _load_table(con: duckdb.DuckDBPyConnection, t: RawTable, path: Path) -> Tabl
     """
     previous = _existing_rows(con, t.name) if t.max_shrink is not None else None
     try:
+        # The table name in the f-string is safe because it comes from the trusted TABLES constant.
+        # The values go in as bound parameters ($schema), never formatted into the SQL.
         con.execute(
             f"""
                     create or replace table {RAW_SCHEMA}.{t.name} as
