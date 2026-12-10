@@ -33,7 +33,7 @@ try:
     import csv
     import functools
     import time
-    from dataclasses import dataclass
+    from dataclasses import KW_ONLY, dataclass
     from pathlib import Path
     from typing import Final, NoReturn
 
@@ -47,12 +47,12 @@ try:
 except ImportError as e:
     sys.exit(f"ERROR: missing module. Details: {e}")
 
-COMMAND: Final[str] = "load_market_seed"
-
 # A namespaced name (not __name__, which is "__main__" for a script) puts this
 # logger under learning_journey.*, so the console filter and the JSON file
 # treat it as part of the app.
 log = get_logger(__name__)
+
+COMMAND: Final[str] = "load_market_seed"
 
 # The oldest DuckDB that must open market.duckdb is the driver bundled in
 # dbt 2.0.11 (reads storage 64-68 = DuckDB ≤ 1.5.x). Remove when dbt ships a 2.0 driver.
@@ -60,6 +60,11 @@ DUCKDB_STORAGE_VERSION: Final[str] = "v1.5.0"
 
 # = profiles.yml path
 RAW_SCHEMA: Final[str] = "raw_market"
+
+# A whole-universe file (every security, every delivery) may lose at most this share
+# of its rows at once. More than that looks like a truncated download, not delistings,
+# and the snapshot would record every missing row as deleted. 0.25 = 25%.
+MAX_UNIVERSE_SHRINK: Final[float] = 0.25
 
 # Shown in hints. Point this at your real generator command.
 GENERATE_SEED_HINT: Final[str] = "Run the market seed generator first, then rerun this loader."
@@ -81,11 +86,17 @@ class RawTable:  # numpydoc ignore=PR02
     columns : dict[str, str]
         Column name to DuckDB type. This dict is the contract, and its order
         matters: ``read_csv(columns=...)`` maps columns by position.
+    max_shrink : float or None, optional
+        Largest share of rows a reload may lose compared with the table it
+        replaces, e.g. ``0.25``. None (the default) means no check: right for
+        files that are not a full list of everything that exists.
     """
 
     name: str
     file: str
     columns: dict[str, str]
+    _: KW_ONLY
+    max_shrink: float | None = None
 
 
 # Explicit column types are a data contract at the point where data enters the warehouse.
@@ -114,6 +125,21 @@ TABLES: Final[tuple[RawTable, ...]] = (
             "accepted_at": "TIMESTAMP",  # naive America/New_York, by design
             "boundary_case": "VARCHAR",
         },
+    ),
+    RawTable(
+        name="security_master",
+        file="security_master.csv",
+        columns={
+            "security_id": "VARCHAR",  # text, or its leading zeros vanish
+            "ticker": "VARCHAR",
+            "security_name": "VARCHAR",
+            "sector": "VARCHAR",
+            "exchange": "VARCHAR",
+            "listing_status": "VARCHAR",
+            "updated_at": "TIMESTAMP",  # vendor's last-modified time, naive ET
+        },
+        # The vendor sends the WHOLE list every time: a missing row means "gone".
+        max_shrink=MAX_UNIVERSE_SHRINK,
     ),
 )
 
@@ -297,6 +323,32 @@ def _connect(db_path: Path) -> duckdb.DuckDBPyConnection:
         ) from exc
 
 
+def _existing_rows(con: duckdb.DuckDBPyConnection, table: str) -> int | None:
+    """Count the rows of a raw table before it is replaced.
+
+    Parameters
+    ----------
+    con : duckdb.DuckDBPyConnection
+        Connection with an open transaction.
+    table : str
+        Table name inside `RAW_SCHEMA`.
+
+    Returns
+    -------
+    int or None
+        The row count, or None if the table does not exist yet (first load).
+    """
+    found = con.execute(
+        "select count(*) from information_schema.tables "
+        "where table_schema = $schema and table_name = $table",
+        {"schema": RAW_SCHEMA, "table": table},
+    ).fetchone()
+    if not found or found[0] == 0:
+        return None
+    row = con.execute(f"select count(*) from {RAW_SCHEMA}.{table}").fetchone()
+    return row[0] if row else None
+
+
 def _load_table(con: duckdb.DuckDBPyConnection, t: RawTable, path: Path) -> TableLoad:
     """Create or replace one raw table from its CSV.
 
@@ -327,7 +379,10 @@ def _load_table(con: duckdb.DuckDBPyConnection, t: RawTable, path: Path) -> Tabl
     * ``_source_file`` and ``_loaded_at`` record lineage and enable dbt source
       freshness checks later.
     * ``raise ... from exc`` keeps DuckDB's original error in the traceback chain.
+    * The shrink check runs inside the same transaction, so when it fails, load_all
+      rolls back and the previous table is left untouched.
     """
+    previous = _existing_rows(con, t.name) if t.max_shrink is not None else None
     try:
         con.execute(
             f"""
@@ -341,7 +396,9 @@ def _load_table(con: duckdb.DuckDBPyConnection, t: RawTable, path: Path) -> Tabl
         )
     except (duckdb.ConversionException, duckdb.InvalidInputException) as exc:
         raise DataContractError(
-            f"{t.file} has a value that does not fit its declared column type",
+            f"{t.file} has a value that does not fit its declared column type, "
+            "the file has no data rows, or a whole-universe file lost more rows than "
+            f"{t.max_shrink} allows",
             hint="Fix the value in the file, or the type in TABLE if the contract "
             "changed on purpose.",
             details={"table": t.name, "duckdb_error": str(exc).splitlines()[0]},
@@ -355,6 +412,23 @@ def _load_table(con: duckdb.DuckDBPyConnection, t: RawTable, path: Path) -> Tabl
             hint=GENERATE_SEED_HINT,
             details={"table": t.name},
         )
+
+    # `previous` is None on a first load (nothing to compare) and when the table
+    # has no shrink limit; `t.max_shrink is not None` also tells the type checker
+    # the multiplication below is safe.
+    if previous and t.max_shrink is not None and rows < previous * (1 - t.max_shrink):
+        raise DataContractError(
+            f"{t.file} would shrink {t.name} from {previous} to {rows} rows",
+            hint="Too many rows vanished at once (truncated download?). "
+            "Check the file and rerun; the previous table was kept.",
+            details={
+                "table": t.name,
+                "previous_rows": previous,
+                "new_rows": rows,
+                "max_shrink": t.max_shrink,
+            },
+        )
+
     log.info("table_loaded", schema=RAW_SCHEMA, table=t.name, row=rows)
 
     return TableLoad(table=t.name, rows=rows)
