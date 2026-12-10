@@ -30,10 +30,20 @@ EVENTS: Final[str] = (
     "E1,ACME,P,2026-01-06,2026-01-06 16:05:00,after_close\n"
 )
 
+SECURITIES_HEADER: Final[str] = (
+    "security_id,ticker,security_name,sector,exchange,listing_status,updated_at\n"
+)
+SECURITIES: Final[str] = SECURITIES_HEADER + (
+    "0000000101-A,ACME,Acme Corp,Industrials,NYSE,active,2026-01-05 06:00:00\n"
+    "0000000202-A,BETA,Beta Inc,Energy,NYSE,active,2026-01-05 06:00:00\n"
+    "0000000303-A,GAMA,Gama Co,Utilities,NASDAQ,active,2026-01-05 06:00:00\n"
+    "0000000404-A,DLTA,Delta Co,Financials,NASDAQ,active,2026-01-05 06:00:00\n"
+)
+
 
 @pytest.fixture
 def seed_dir(tmp_path: Path) -> Path:
-    """Create a valid seed directory with both CSV files.
+    """Create a valid seed directory with all three CSV files.
 
     Parameters
     ----------
@@ -49,6 +59,7 @@ def seed_dir(tmp_path: Path) -> Path:
     d.mkdir()
     (d / "bars_daily.csv").write_text(BARS, encoding="utf-8")
     (d / "insider_events.csv").write_text(EVENTS, encoding="utf-8")
+    (d / "security_master.csv").write_text(SECURITIES, encoding="utf-8")
 
     return d
 
@@ -110,7 +121,7 @@ class TestHappyPath:
 
         captured = capsys.readouterr()
         assert captured.out.startswith("[succeeded] Loaded ")  # the one summary line
-        assert captured.out.count("\n") == 3  # no per-table lines: those are -v logs
+        assert captured.out.count("\n") == 4  # the summary line + one line per table
         assert captured.err == ""  # nothing to report, so stderr stays silent
 
         with duckdb.connect(str(tmp_path / "m.duckdb"), read_only=True) as con:
@@ -214,6 +225,67 @@ class TestDataError:
         (seed_dir / "bars_daily.csv").write_text(BARS.replace("120000", "lots"), encoding="utf-8")
 
         assert run(seed_dir, tmp_path) == ExitCode.DATA_ERROR
+
+
+class TestShrinkGuard:
+    """A whole-universe file may not lose more than MAX_UNIVERSE_SHRINK of its rows."""
+
+    def count_securities(self, tmp_path: Path) -> int:
+        """Return the row count of ``raw_market.security_master``.
+
+        Parameters
+        ----------
+        tmp_path : Path
+            Directory that holds the ``m.duckdb`` database.
+
+        Returns
+        -------
+        int
+            Rows currently in the table.
+        """
+        with duckdb.connect(str(tmp_path / "m.duckdb"), read_only=True) as con:
+            row = con.execute("select count(*) from raw_market.security_master").fetchone()
+            assert row is not None
+            return row[0]
+
+    def test_truncated_universe_is_refused_and_old_table_kept(
+        self, seed_dir: Path, tmp_path: Path
+    ) -> None:
+        """Check 4 -> 1 rows (75% lost): exit 65, and the 4-row table survives.
+
+        Parameters
+        ----------
+        seed_dir : Path
+            Fixture with valid seed files; the security master is cut by the test.
+        tmp_path : Path
+            Per-test temporary directory provided by pytest.
+        """
+        assert run(seed_dir, tmp_path) == ExitCode.SUCCESS
+        first_row = SECURITIES.splitlines(keepends=True)[1]
+        (seed_dir / "security_master.csv").write_text(
+            SECURITIES_HEADER + first_row, encoding="utf-8"
+        )
+
+        assert run(seed_dir, tmp_path) == ExitCode.DATA_ERROR
+        assert self.count_securities(tmp_path) == 4  # rollback kept the previous load
+
+    def test_shrink_at_the_limit_is_allowed(self, seed_dir: Path, tmp_path: Path) -> None:
+        """Check 4 -> 3 rows (exactly 25% lost): a real delisting must still load.
+
+        Parameters
+        ----------
+        seed_dir : Path
+            Fixture with valid seed files; one security is removed by the test.
+        tmp_path : Path
+            Per-test temporary directory provided by pytest.
+        """
+        assert run(seed_dir, tmp_path) == ExitCode.SUCCESS
+        (seed_dir / "security_master.csv").write_text(
+            "".join(SECURITIES.splitlines(keepends=True)[:-1]), encoding="utf-8"
+        )
+
+        assert run(seed_dir, tmp_path) == ExitCode.SUCCESS
+        assert self.count_securities(tmp_path) == 3
 
 
 class TestTracebackNoLocals:
