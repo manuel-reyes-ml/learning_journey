@@ -183,6 +183,9 @@ def make_security_master(vendor_day: int) -> list[dict[str, Any]]:
     ]
 
 
+# Control totals come from the generator, not from your head. That's the same idea as
+# expected_unmatched. snapshot_expectations() works out 5 + 3 changes + 1 deletion = 9 rows,
+# 1 deleted. If you later plant another change, the expected numbers update themselves.
 def snapshot_expectations() -> dict[str, int]:
     """Control totals the snapshot must hold after delivering day 1, then day 2.
 
@@ -225,6 +228,8 @@ def main(argv: list[str] | None = None) -> None:
         default=MARKET_SEEDS_DIR,
         help=f"Directory to save seed data CSV files. Default: {MARKET_SEEDS_DIR}",
     )
+    # choices=VENDOR_DAYS: a mistyped --vendor-day 3 stops at argparse with exit 2,
+    # before anything is written.
     parser.add_argument(
         "--vendor-day",
         type=int,
