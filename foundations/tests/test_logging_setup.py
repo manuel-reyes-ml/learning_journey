@@ -30,7 +30,7 @@ def _write_seed(tmp_path: Path, *, bars_header: str = BARS_HEADER) -> Path:
     Returns
     -------
     Path
-        The ``market`` directory holding both seed files.
+        The ``market`` directory holding all three seed files.
     """
     seed = tmp_path / "market"
     seed.mkdir()
@@ -40,6 +40,11 @@ def _write_seed(tmp_path: Path, *, bars_header: str = BARS_HEADER) -> Path:
     (seed / "insider_events.csv").write_text(
         "event_id,ticker,txn_code,filing_date,accepted_at,boundary_case\n"
         "E1,ACME,P,2026-01-06,2026-01-06 16:05:00,x\n",
+        encoding="utf-8",
+    )
+    (seed / "security_master.csv").write_text(
+        "security_id,ticker,security_name,sector,exchange,listing_status,updated_at\n"
+        "0000000101-A,ACME,Acme Corp,Industrials,NYSE,active,2026-01-05 06:00:00\n",
         encoding="utf-8",
     )
     return seed
