@@ -1121,13 +1121,13 @@ market-gen:				## Generate bars + events CSVs and the gen_manifest seed
 	$(PYTHON) foundations/src/learning_journey/scripts/gen_market_seed.py
 
 market-load:			## Load bars + events into market.duckdb (raw_market schema)
-	$(UV) load-market-seed
+	$(UVRUN) load-market-seed
 
 market-build:			## dbt build from the project folder (the same folder the extension uses)
-	cd $(MARKET_DBT) && $(UV) dbt build --profiles-dir .
+	cd $(MARKET_DBT) && $(UVRUN) dbt build --profiles-dir .
 
 market-bootstrap:		## Create every model's table/view with zero rows (dbt run --empty)
-	cd $(MARKET_DBT) && $(UV) dbt run --empty --profiles-dir .
+	cd $(MARKET_DBT) && $(UVRUN) dbt run --empty --profiles-dir .
 
 market: 				## Full pipeline: generate -> load -> [empty pass, new DB only] -> build
 	@new_db=0; [ -f "$(MARKET_DB)" ] || new_db=1; \
@@ -1136,14 +1136,14 @@ market: 				## Full pipeline: generate -> load -> [empty pass, new DB only] -> b
 	$(MAKE) market-build
 
 dbt-check:				## dbt parse + lint for market_rehearsal (pre-commit + CI)
-	cd $(MARKET_DBT) && $(UV) dbt parse && $(UV) dbt lint
+	cd $(MARKET_DBT) && $(UVRUN) dbt parse && $(UVRUN) dbt lint
 
 market-unit:			## dbt unit tests only (pre-push hook); needs a built DB: make market
-	cd $(MARKET_DBT) && $(UV) dbt test --select "test_type:unit" --profiles-dir .
+	cd $(MARKET_DBT) && $(UVRUN) dbt test --select "test_type:unit" --profiles-dir .
 
 market-docs:			## Build the strict docs site into docs/dbt-docs for GitHub Pages
 	cd $(MARKET_DBT) && DBT_ENV_STATIC_ANALYSIS=strict \
-		$(UV) dbt docs generate --output-dir $(CURDIR)/$(DOCS_SITE)
+		$(UVRUN) dbt docs generate --output-dir $(CURDIR)/$(DOCS_SITE)
 ```
 
 - **`$(CURDIR)/$(DOCS_SITE)`:** an absolute path, so the output lands in the
