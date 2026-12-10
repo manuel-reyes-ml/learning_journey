@@ -12,7 +12,7 @@ import random
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
-from typing import Final, Literal
+from typing import Any, Final, Literal
 
 from learning_journey.paths import DATA_MARKET_DIR, MARKET_SEEDS_DIR
 
@@ -20,6 +20,11 @@ SEED: Final[int] = 41  # same seed -> same files, every run
 TICKERS: Final[list[str]] = ["ALFA", "BRVO", "CHRL", "DLTA", "ECHO"]
 N_SESSIONS: Final[int] = 120
 FIRST_DAY: Final[date] = date(2026, 1, 5)  # a monday
+
+# The vendor re-sends its whole security master on every delivery, overwriting the
+# last one. Day 1 is the first delivery; day 2 carries the changes a snapshot must keep.
+VENDOR_DAYS: Final[tuple[int, ...]] = (1, 2)
+DELISTED_BY_ABSENCE: Final[str] = "0000000505-A"  # ECHO: simply missing from day 2
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -43,7 +48,8 @@ class GenArgs:
 
 def trading_days(first: date, n: int) -> list[date]:
     """Weekdays only. Holidays are ignored: a documented simplification."""
-    days, d = [], first
+    days: list[date] = []
+    d: date = first
     while len(days) < n:
         if d.weekday() < 5:  # 0=Mon ... 4=Fri
             days.append(d)
@@ -51,8 +57,8 @@ def trading_days(first: date, n: int) -> list[date]:
     return days
 
 
-def make_bars(rng: random.Random, days: list[date]) -> list[dict]:
-    rows = []
+def make_bars(rng: random.Random, days: list[date]) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
     for ticker in TICKERS:
         close = rng.uniform(8, 60)
         for i, d in enumerate(days):
@@ -77,9 +83,11 @@ def make_bars(rng: random.Random, days: list[date]) -> list[dict]:
     return rows
 
 
-def make_events(rng: random.Random, days: list[date]) -> tuple[list[dict], dict]:
+def make_events(
+    rng: random.Random, days: list[date]
+) -> tuple[list[dict[str, Any]], dict[str, int]]:
     """Form 4 purchases (code P). Two clocks per filing: filing_date and accepted_at."""
-    events: list[dict] = []
+    events: list[dict[str, Any]] = []
 
     def add(
         event_id: str,
@@ -114,12 +122,12 @@ def make_events(rng: random.Random, days: list[date]) -> tuple[list[dict], dict]
     add("EVT-U1", "BRVO", "P", days[-1], time(16, 30, 0))
     add("EVT-U2", "ECHO", "P", days[-1], time(19, 5, 0))
 
-    manifest = {"seed": SEED, "n_events": len(events), "expected_unmatched": 2}
+    manifest: dict[str, int] = {"seed": SEED, "n_events": len(events), "expected_unmatched": 2}
 
     return events, manifest
 
 
-def write_csv(path: Path, rows: list[dict]) -> Path:
+def write_csv(path: Path, rows: list[dict[str, Any]]) -> Path:
     path.resolve().parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=list(rows[0]))
