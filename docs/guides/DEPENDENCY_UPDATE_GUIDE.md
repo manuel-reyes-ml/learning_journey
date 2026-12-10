@@ -78,7 +78,9 @@ Workspace facts that shape every command below:
 **Cool-down rule:** don't take a release on the day it ships. Resolve against
 what existed a week ago (`--exclude-newer "7 days"`, §5). Brand-new releases are
 where yanked versions and supply-chain incidents happen; a week of other people
-installing it is free QA.
+installing it is free QA. Previews with the flag change nothing; an **apply** with
+it also writes the cool-down into `uv.lock`, so always follow it with a plain
+`uv lock` ([§7a](#7a-bulk-within-ranges-the-fortnightly-default)).
 
 ---
 
@@ -169,7 +171,9 @@ than waiting for the fortnight.
 
 ## 5. Step 2 — Preview: what would change?
 
-`--dry-run` resolves without writing anything. Run it before every apply.
+`--dry-run` resolves without writing anything, so the cool-down flag is safe
+here. Run it before every apply. (An apply with the flag needs one extra step:
+[§7a](#7a-bulk-within-ranges-the-fortnightly-default).)
 
 ```bash
 # Everything, within current ranges
@@ -257,8 +261,24 @@ add-bounds = "major"
 
 ```bash
 uv lock --upgrade --exclude-newer "7 days"
+uv lock            # drop the cool-down setting uv just wrote; keeps every new version
+uv lock --check    # what CI's `uv sync --locked` checks: must pass
 make sync
 ```
+
+- **Why the plain `uv lock` after the upgrade.** `--exclude-newer` does more
+  than filter the upgrade: uv also records the cool-down in `uv.lock`
+  (`[options]`, `exclude-newer-span = "P7D"`). CI's `uv sync --locked` runs
+  without that flag, sees the setting gone and fails:
+  *"The lockfile at `uv.lock` needs to be updated, but `--locked` was provided.
+  cause: Global exclude-newer cutoff removed"*. A plain `uv lock` right after
+  re-resolves without the cutoff and keeps every version it just picked;
+  `uv lock --check` proves the file is clean before you commit. `make sync`
+  re-locks too, which is why skipping this step can go unnoticed until a commit
+  lands between the two. `--dry-run` never writes the setting. Verified with
+  uv 0.13.13 on 9 Dec 2026 (dbt 2.0.12 -> 2.0.14).
+- **The same applies to every apply with the flag:** §7g's dbt engine routine,
+  the rollback below, and the [quick reference](#12-quick-reference).
 
 Only `uv.lock` changes. If one package from the batch breaks tests, roll it back
 on its own instead of abandoning the batch:
@@ -266,7 +286,10 @@ on its own instead of abandoning the batch:
 ```bash
 git checkout uv.lock                                # back to the old lock
 uv lock --upgrade --exclude-newer "7 days" --dry-run
-uv lock --upgrade-package pkg-a --upgrade-package pkg-b   # everything except the breaker
+# everything except the breaker; keep the cool-down, or pkg-a can jump to a
+# release newer than the one the preview above showed
+uv lock --upgrade-package pkg-a --upgrade-package pkg-b --exclude-newer "7 days"
+uv lock                                             # drop the cool-down setting (above)
 ```
 
 ### 7b. One package, within range
@@ -385,9 +408,15 @@ dbt has **two** lockfiles, and they update differently:
 ```bash
 uv lock --upgrade-package dbt --exclude-newer "7 days" --dry-run   # what would change
 uv lock --upgrade-package dbt --exclude-newer "7 days"
+uv lock                # drop the cool-down setting uv just wrote; keeps the new version
+uv lock --check        # what CI's `uv sync --locked` checks: must pass
 make sync
 make market            # generate -> load -> build: models, tests, contracts
 ```
+
+- **The plain `uv lock` removes the cool-down setting** that
+  `--exclude-newer` writes into `uv.lock`; without it CI's `uv sync --locked`
+  fails ([§7a](#7a-bulk-within-ranges-the-fortnightly-default)).
 
 **dbt packages:**
 
@@ -423,7 +452,8 @@ cd - && make market
 ## 8. Step 5 — Verify and commit
 
 ```bash
-uv lock --check     # lock matches every pyproject.toml (what CI's --locked enforces)
+uv lock --check     # lock matches every pyproject.toml, and carries no leftover
+                    # cool-down setting (§7a): what CI's --locked enforces
 make sync
 make lint
 make test           # one pytest run per member
@@ -553,8 +583,11 @@ grep -rn '"pytest' --include=pyproject.toml .
 
 ### CI fails on `uv sync --locked`
 
-`pyproject.toml` changed but `uv.lock` wasn't regenerated or committed. Run
-`uv lock`, commit `uv.lock`, push. `uv lock --check` locally catches this first.
+Two causes, one fix. Either `pyproject.toml` changed but `uv.lock` wasn't
+regenerated or committed, or the error says *"cause: Global exclude-newer cutoff
+removed"*: the committed `uv.lock` still carries the cool-down setting from an
+apply with `--exclude-newer` ([§7a](#7a-bulk-within-ranges-the-fortnightly-default)). Either way: run `uv lock`, commit
+`uv.lock`, push. `uv lock --check` locally catches both first.
 
 ### The `uv-lock` hook keeps modifying `uv.lock`
 
@@ -603,7 +636,7 @@ version, this is often why.
 | Preview with 7-day cool-down | `uv lock --upgrade --exclude-newer "7 days" --dry-run` |
 | Preview one package | `uv lock --upgrade-package X --dry-run` |
 | Preview one package to a version | `uv lock --upgrade-package "X==1.2.3" --dry-run` |
-| Refresh everything in range | `uv lock --upgrade --exclude-newer "7 days"` |
+| Refresh everything in range | `uv lock --upgrade --exclude-newer "7 days"` → `uv lock` (§7a) |
 | Refresh one package in range | `uv lock --upgrade-package X` |
 | Change the range | `uv add --package <name> "X>=A,<B"` |
 | Add with an auto ceiling | `uv add --package <name> X --bounds major` |
@@ -618,7 +651,7 @@ version, this is often why.
 | Hook ruff vs. venv ruff | `grep -A1 ruff-pre-commit .pre-commit-config.yaml` · `uv tree --package learning-journey --depth 1 \| grep ruff` |
 | Run every hook with new pins | `make hooks-run` |
 | Commit hook pins | `git commit -m "build(hooks): refresh pinned hook revisions"` |
-| Refresh the dbt engine (cool-down) | `uv lock --upgrade-package dbt --exclude-newer "7 days"` |
+| Refresh the dbt engine (cool-down) | `uv lock --upgrade-package dbt --exclude-newer "7 days"` → `uv lock` (§7a) |
 | Refresh dbt packages | `cd <dbt project> && uv run dbt deps --upgrade` → `git diff package-lock.yml` |
 
 ---
