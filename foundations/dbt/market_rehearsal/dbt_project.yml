@@ -15,6 +15,15 @@ analysis-paths: ["analyses"]
 clean-targets: ["target", "dbt_packages"]
 
 # -----------------------------------------------------------------------------
+# PROJECT VARIABLES: read with var('name'); override one run with --vars.
+# -----------------------------------------------------------------------------
+vars:
+  # The dbt_valid_to of a snapshot version that is still open. ONE definition,
+  # used by the snapshot config and by every SQL that asks "is this current?",
+  # so the two can never drift apart. A string of SQL, rendered where it's used.
+  snapshot_valid_to_current: "cast('9999-12-31' as timestamp)"
+
+# -----------------------------------------------------------------------------
 # FOLDER-LEVEL DEFAULTS (config inheritance)
 # A value set here applies to every node in that folder. The most specific
 # setting wins:  config() in the .sql file  >  the YAML entry  >  this file.
@@ -75,6 +84,15 @@ models:
         #   high   = medium + real consumers (exposures) + stable for a while
         # Same low/medium/high scale dbt uses for an exposure's built-in maturity.
         maturity: low
+
+snapshots:
+  market_rehearsal:
+    # Snapshots join the same group, so they share its owner like every model.
+    +group: market
+    # dbt's advice: keep history in its own schema, apart from what you rebuild.
+    +schema: snapshots # -> dbt_mreyes_snapshots in dev, snapshots in prod
+    +docs:
+      node_color: "#8E44AD" # purple = history (snapshots)
 
 data_tests:
   market_rehearsal:
