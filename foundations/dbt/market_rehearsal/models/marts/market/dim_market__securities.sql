@@ -13,6 +13,8 @@ flagged as (
     from versions
 ),
 
+-- Every column is cast in the final select, for the same reason as
+-- fct_market__rvol: the contract checks exact types.
 casted as (
 
     select
