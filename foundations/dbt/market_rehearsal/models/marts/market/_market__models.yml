@@ -115,3 +115,63 @@ models:
           name: fct_market__rvol_one_row_per_ticker_session
           arguments:
             column_name: "ticker || '|' || session_date"
+
+  - name: dim_market__securities
+    description: |
+      **Grain:** one row per security per version (Kimball Type 2).
+
+      Every version of every security, from snap_market__security_master,
+      with two clocks: `valid_from`/`valid_to` (the vendor's: when it was true)
+      and `known_from` (yours: when you could first have known it). Use the
+      vendor's clock to ask "what was the ticker on date D"; use `known_from`
+      in backtests, so a strategy never sees a change before it arrived.
+    config:
+      contract:
+        enforced: true
+      meta:
+        # Contract, a test on every key column and a unit test: medium.
+        maturity: medium
+    columns:
+      - name: security_version_id
+        description: "Surrogate key of this version (dbt_scd_id: a hash of key + valid_from)."
+        data_type: varchar
+        data_tests: [unique, not_null]
+      - name: security_id
+        description: "Vendor's permanent security id. Repeats once per version."
+        data_type: varchar
+        data_tests: [not_null]
+      - name: ticker
+        description: "Ticker during this version."
+        data_type: varchar
+      - name: security_name
+        description: "Security name during this version."
+        data_type: varchar
+      - name: sector
+        description: "Sector during this version."
+        data_type: varchar
+      - name: exchange
+        description: "Listing exchange during this version."
+        data_type: varchar
+      - name: listing_status
+        description: "active or delisted, as the vendor reported it."
+        data_type: varchar
+      - name: valid_from
+        description: "Vendor's clock: when this version became true (ET, naive)."
+        data_type: timestamp
+        data_tests: [not_null]
+      - name: valid_to
+        description: "When this version stopped being true; 9999-12-31 while open."
+        data_type: timestamp
+        data_tests: [not_null]
+      - name: known_from
+        description: "Your clock: the load (or, for a deleted marker, the run) that first showed it."
+        data_type: timestamp
+        data_tests: [not_null]
+      - name: is_deleted
+        description: "True on the marker row dbt adds when a security vanished from the file."
+        data_type: boolean
+        data_tests: [not_null]
+      - name: is_current
+        description: "True on the open, not-deleted version: exactly one per live security."
+        data_type: boolean
+        data_tests: [not_null]
