@@ -1,0 +1,54 @@
+# snapshots/market/_market__snapshots.yml
+# -----------------------------------------------------------------------------
+# SNAPSHOTS: Type 2 history (Kimball SCD2) for sources that overwrite rows in
+# place. Each run compares the source with the snapshot table and, per key:
+#   new key           -> insert a version
+#   updated_at moved  -> close the open version, insert the new one
+#   key missing       -> with hard_deletes: new_record, insert a deleted marker
+# Rows are never updated except to close them, and never removed.
+#
+# Inherited from dbt_project.yml, so NOT repeated here:
+#   group: market · schema: snapshots · docs.node_color: purple
+#
+# One entry per snapshot: its config AND its tests live together. A second
+# entry with the same name in another file fails `dbt parse`.
+# -----------------------------------------------------------------------------
+snapshots:
+  - name: snap_market__security_master
+    description: |
+      **Grain:** one row per security per version.
+
+      History of raw_market.security_master. Ticker changes, sector moves and
+      delistings each close the open version and open a new one.
+    # Read the RAW source, not a staging model: whatever logic runs before a
+    # snapshot is written into history forever. The loader already typed it.
+    relation: source('market', 'security_master')
+    config:
+      # The vendor's permanent id. Never the ticker: ALFA becomes ALFX on day 2.
+      unique_key: security_id
+      # timestamp: a row changed if updated_at is later than its open version's.
+      # dbt_valid_from then holds the VENDOR's updated_at, not your run time.
+      strategy: timestamp
+      updated_at: updated_at
+      # A security missing from the file gets a new row with dbt_is_deleted =
+      # 'True', so a delisting by absence is visible, not a silent gap.
+      hard_deletes: new_record
+      # Open versions end in 9999-12-31 instead of NULL, so a point-in-time
+      # lookup is one `between`. Same value as the project var, on purpose.
+      dbt_valid_to_current: "{{ var('snapshot_valid_to_current') }}"
+    columns:
+      - name: security_id
+        data_tests: [not_null]
+      - name: dbt_valid_from
+        description: "Start of this version: the vendor's updated_at (your run time for a deleted market)."
+        data_tests: [not_null]
+      - name: dbt_valid_to
+        description: "End of this version: 9999-12-31 while it is still open."
+        data_tests: [not_null]
+    data_tests:
+      # One row per security per start time. Two rows with the same key and
+      # dbt_valid_from would mean the snapshot ran on a duplicated source.
+      - unique:
+          name: snap_market__security_master_one_row_per_version
+          arguments:
+            column_name: "security_id || '|' || cast(dbt_valid_from as varchar)"
