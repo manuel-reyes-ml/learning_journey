@@ -167,7 +167,7 @@ def make_security_master(vendor_day: int) -> list[dict[str, Any]]:
         "0000000101-A": {"ticker": "ALFX", "updated_at": datetime(2026, 3, 2, 6, 0, 0)},
         "0000000303-A": {
             "sector": "Communication Services",
-            "updateed_at": datetime(2026, 3, 16, 6, 0, 0),
+            "updated_at": datetime(2026, 3, 16, 6, 0, 0),
         },
         "0000000404-A": {
             "listing_status": "delisted",
