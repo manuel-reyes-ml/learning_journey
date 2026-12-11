@@ -189,3 +189,90 @@ unit_tests:
         - { ticker: AAA, session_date: 2026-01-01 }
         - { ticker: AAA, session_date: 2026-01-02 }
         - { ticker: AAA, session_date: 2026-01-03 }
+
+  # -----------------------------------------------------------------------------
+  # Unit tests for dim_market__securities:
+  # -----------------------------------------------------------------------------
+
+  - name: dim_market__securities_flags_and_clocks
+    description: "Closed, open, vendor-delisted and deleted-marker versions: flags and known_from."
+    model: dim_market__securities
+    # A snapshot can't be the `model:` of a unit test, but it CAN be a mocked
+    # input of the model that reads it. dbt still needs the snapshot's table to
+    # exist (it reads its column types), which `dbt build` and the bootstrap give.
+    # Nothing reads the snapshot directly. The dim is the stable interface with a
+    # contract. The snapshot is history storage.
+    given:
+      - input: ref('snap_market__security_master')
+        format: dict
+        rows:
+          # ALFA's first version, closed when the vendor renamed it
+          - {
+              dbt_scd_id: v1,
+              security_id: S101,
+              ticker: ALFA,
+              listing_status: active,
+              dbt_valid_from: "2026-01-05 06:00:00",
+              dbt_valid_to: "2026-03-02 06:00:00",
+              dbt_is_deleted: "False",
+              _loaded_at: "2026-01-05 07:00:00",
+            }
+          # ...and its open version under the new ticker
+          - {
+              dbt_scd_id: v2,
+              security_id: S101,
+              ticker: ALFX,
+              listing_status: active,
+              dbt_valid_from: "2026-03-02 06:00:00",
+              dbt_valid_to: "9999-12-31 00:00:00",
+              dbt_is_deleted: "False",
+              _loaded_at: "2026-03-03 07:00:00",
+            }
+          # delisting the vendor REPORTED: still the current version
+          - {
+              dbt_scd_id: v3,
+              security_id: S404,
+              ticker: DLTA,
+              listing_status: delisted,
+              dbt_valid_from: "2026-04-20 16:00:00",
+              dbt_valid_to: "9999-12-31 00:00:00",
+              dbt_is_deleted: "False",
+              _loaded_at: "2026-04-21 07:00:00",
+            }
+          # deleted marker: copies the old _loaded_at, so known_from must use valid_from
+          - {
+              dbt_scd_id: v4,
+              security_id: S505,
+              ticker: ECHO,
+              listing_status: active,
+              dbt_valid_from: "2026-05-01 18:00:00",
+              dbt_valid_to: "9999-12-31 00:00:00",
+              dbt_is_deleted: "True",
+              _loaded_at: "2026-01-05 07:00:00",
+            }
+    expect:
+      rows:
+        - {
+            security_version_id: v1,
+            is_current: false,
+            is_deleted: false,
+            known_from: "2026-01-05 07:00:00",
+          }
+        - {
+            security_version_id: v2,
+            is_current: true,
+            is_deleted: false,
+            known_from: "2026-03-03 07:00:00",
+          }
+        - {
+            security_version_id: v3,
+            is_current: true,
+            is_deleted: false,
+            known_from: "2026-04-21 07:00:00",
+          }
+        - {
+            security_version_id: v4,
+            is_current: false,
+            is_deleted: true,
+            known_from: "2026-05-01 18:00:00",
+          }
