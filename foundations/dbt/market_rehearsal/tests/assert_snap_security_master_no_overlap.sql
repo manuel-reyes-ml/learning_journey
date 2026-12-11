@@ -13,7 +13,7 @@ left join {{ ref('snap_market__security_master') }} as b
         a.security_id = b.security_id
         and a.dbt_scd_id <> b.dbt_scd_id
         and a.dbt_valid_from < b.dbt_valid_to
-        and b.dbt_valid_from < a.dbt_valid_to
+        and a.dbt_valid_to > b.dbt_valid_from -- was: b.dbt_valid_from < a.dbt_valid_to
 where
     b.dbt_scd_id is not null
     or a.dbt_valid_to <= a.dbt_valid_from
