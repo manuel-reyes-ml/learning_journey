@@ -2,6 +2,9 @@ seeds:
   - name: gen_manifest
     description: "Control totals the generator writes; dbt tests must agree with them."
     config:
+      # Going forward, any time you add a column to a seed that
+      # has column_types, add it to the config too and run a
+      # full refresh.
       column_types: # every column set by hand; nothing guessed
         seed: integer
         n_events: integer
