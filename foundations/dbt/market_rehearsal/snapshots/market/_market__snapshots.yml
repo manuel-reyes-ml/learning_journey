@@ -1,7 +1,8 @@
 # snapshots/market/_market__snapshots.yml
 # -----------------------------------------------------------------------------
 # SNAPSHOTS: Type 2 history (Kimball SCD2) for sources that overwrite rows in
-# place. Each run compares the source with the snapshot table and, per key:
+# place. Are built as a table in the database, usually in a dedicated schema.
+# Each run compares the source with the snapshot table and, per key:
 #   new key           -> insert a version
 #   updated_at moved  -> close the open version, insert the new one
 #   key missing       -> with hard_deletes: new_record, insert a deleted marker
