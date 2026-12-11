@@ -7,9 +7,19 @@ with snap as (
     select * from {{ ref('snap_market__security_master') }}
 ),
 
+-- FILTER attaches a WHERE condition to one aggregate only. Your line counts the rows
+-- where dbt_is_deleted is true, and the rest of the query still sees every row.
+-- The difference from a normal WHERE is scope. A WHERE on the whole query removes rows
+-- before any aggregation, so it affects every aggregate in the SELECT list.
+-- FILTER (WHERE ...) applies to a single aggregate, so different aggregates
+-- in one query can each work on a different subset of rows.
 actual as (
     select
         count(*) as snap_rows,
+        -- dbt adds dbt_is_deleted when the snapshot is set to hard_deletes='new_record',
+        -- and dbt stores it as a string value indicating if the record has been deleted
+        -- (True if deleted, False if not deleted). FILTER needs a real boolean, so the
+        -- string 'True' / 'False' gets cast first.
         count(*) filter (where cast(dbt_is_deleted as boolean)) as snap_deleted
     from snap
 ),
@@ -42,3 +52,11 @@ checks as (
 select check_name
 from checks
 where not passed
+
+
+-- Two small things to know on FILTER:
+-- NULLs drop out. If an older snapshot row has a NULL dbt_is_deleted, it isn't counted
+--  as deleted. That's usually what you want.
+-- It works with any aggregate, not just count. For example,
+--  sum(amount) filter (where status = 'paid'). With a window function, the order is:
+--  aggregate function, then filter clause, then over clause.
