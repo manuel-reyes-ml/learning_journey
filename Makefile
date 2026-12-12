@@ -19,12 +19,19 @@ RECON_OUT := $(CURDIR)/data_test_recontoy
 PARTICIPANTS ?= 50  # lets you run make docker-run PARTICIPANTS=200 without editing the file.
 
 MARKET_DBT := foundations/dbt/market_rehearsal
+
 # Where market-load writes the DuckDB (learning_journey.paths.MARKET_DB, resolved from
 # the repo root). Set LJ_MARKET_DB to an absolute path to move it, as Docker does.
 MARKET_DB  := $(or $(LJ_MARKET_DB),$(MARKET_DBT)/market.duckdb)
+
 # Published dbt docs site (GitHub Pages serves main:/docs). Absolute, because the
 # dbt commands run from inside MARKET_DBT.
 DOCS_SITE := $(CURDIR)/docs/dbt-docs
+
+# Which security-master delivery market-gen writes: 1 (default) or 2 (with changes).
+# `make market VENDOR_DAY=2` loads day 2 into your DEV database. Snapshot history
+# can't be undone there (not even by --full-refresh): to start over, delete market.duckdb.
+VENDOR_DAY ?= 1
 
 SPELLER := courses/cs50_harvard/code/05_data_structures/speller/py_src
 CODE_PATHS := foundations scripts llm-api-smoke-test $(SPELLER)
@@ -35,7 +42,7 @@ CODE_PATHS := foundations scripts llm-api-smoke-test $(SPELLER)
 		claude-rules-check claude-rules-list lint format test claude-gen opencode-agents \
 		opencode-agents-check opencode-agents-list harness-gen harness-check docker-build docker-run \
 		docker-stop docker-remove market-gen market-load market-build market-bootstrap market \
-		dbt-check market-unit market-docs
+		dbt-check market-unit market-docs market-snapshot-scenario
 
 help:  					## Show the available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -136,10 +143,10 @@ docker-remove:  		## Remove the Docker image
 
 # --- market rehearsal (dbt) ---------------------------------------------------
 
-market-gen:				## Generate bars + events CSVs and the gen_manifest seed
-	$(PYTHON) foundations/src/learning_journey/scripts/gen_market_seed.py
+market-gen:				## Generate bars, events, security master (VENDOR_DAY) + the gen_manifest seed
+	$(PYTHON) foundations/src/learning_journey/scripts/gen_market_seed.py --vendor-day $(VENDOR_DAY)
 
-market-load:			## Load bars + events into market.duckdb (raw_market schema)
+market-load:			## Load bars, events + security master into market.duckdb (raw_market schema)
 	$(UVRUN) load-market-seed
 
 market-build:			## dbt build from the project folder (the same folder the extension uses)
@@ -154,7 +161,11 @@ market-build:			## dbt build from the project folder (the same folder the extens
 # build never goes through an empty state.
 # Added an incremental model with unit tests to an existing DB? Run
 # `make market-bootstrap` once, then `make market-build`.
-market-bootstrap:		## Create every model's table/view with zero rows (dbt run --empty)
+#
+# `dbt run` builds models only, never snapshots. A model that reads a snapshot fails
+# on a new DB ("table does not exist"), so the empty snapshot table is created first.
+market-bootstrap:		## Create every snapshot and model with zero rows (dbt snapshot/run --empty)
+	cd $(MARKET_DBT) && $(UVRUN) dbt snapshot --empty --profiles-dir .
 	cd $(MARKET_DBT) && $(UVRUN) dbt run --empty --profiles-dir .
 
 market: 				## Full pipeline: generate -> load -> [empty pass, new DB only] -> build
@@ -165,6 +176,24 @@ market: 				## Full pipeline: generate -> load -> [empty pass, new DB only] -> b
 		$(MAKE) market-bootstrap; \
 	fi && \
 	$(MAKE) market-build
+
+# A snapshot shows history only after 2+ runs over a CHANGING source. CI starts from an
+# empty DuckDB, so `make market` there only ever sees one version. This target replays
+# the vendor's deliveries on a THROWAWAY database, never your dev market.duckdb:
+#   day 1 -> build · day 2 -> build · day 2 again -> build + the scenario test.
+# `target: export VAR := value` sets VAR for every command of this target, sub-makes
+# included, so the generator, the loader and dbt all use the same throwaway files.
+SNAPSHOT_SCENARIO_DIR := $(CURDIR)/$(MARKET_DBT)/target/snapshot_scenario
+market-snapshot-scenario: export LJ_MARKET_DB := $(SNAPSHOT_SCENARIO_DIR)/scenario.duckdb
+market-snapshot-scenario: export LJ_DATA_MARKET_DIR := $(SNAPSHOT_SCENARIO_DIR)/data
+market-snapshot-scenario:
+	rm -rf $(SNAPSHOT_SCENARIO_DIR)
+	$(MAKE) market-gen VENDOR_DAY=1 && $(MAKE) market-load && $(MAKE) market-bootstrap \
+		&& $(MAKE) market-build
+	$(MAKE) market-gen VENDOR_DAY=2 && $(MAKE) market-load && $(MAKE) market-build
+	$(MAKE) market-gen VENDOR_DAY=2 && $(MAKE) market-load
+	cd $(MARKET_DBT) && $(UVRUN) dbt build --profiles-dir . --vars '{snapshot_scenario: true}'
+
 
 dbt-check:				## dbt parse + dbt lint for market_rehearsal (no warehouse needed)
 	cd $(MARKET_DBT) && $(UVRUN) dbt parse && $(UVRUN) dbt lint
