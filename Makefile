@@ -15,7 +15,12 @@ UVRUN ?= uv run
 PYTHON ?= $(UVRUN) python
 PRE_COMMIT ?= $(UVRUN) pre-commit
 
+# := works out the value once, when Make reads the line. Use it for fixed values
+# and $(shell ...) results.
 RECON_OUT := $(CURDIR)/data_test_recontoy
+
+# ?= assigns only if nothing has set the variable yet: not the command line, not an
+# environment variable, not an earlier line. Use it for defaults that people can override.
 PARTICIPANTS ?= 50  # lets you run make docker-run PARTICIPANTS=200 without editing the file.
 
 MARKET_DBT := foundations/dbt/market_rehearsal
@@ -37,6 +42,9 @@ SPELLER := courses/cs50_harvard/code/05_data_structures/speller/py_src
 CODE_PATHS := foundations scripts llm-api-smoke-test $(SPELLER)
 
 .DEFAULT_GOAL := help
+
+# A good habit is ?= for settings you can change and := for everything else.
+# Save plain = for when you really want late (lazy) evaluation.
 
 .PHONY: help sync hooks hooks-run hooks-update claude-agents claude-agents-check claude-rules \
 		claude-rules-check claude-rules-list lint format test claude-gen opencode-agents \
