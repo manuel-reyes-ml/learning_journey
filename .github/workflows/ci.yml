@@ -189,3 +189,9 @@ jobs:
 
       - name: Generate, load, bootstrap and build (unit tests -> models -> data tests)
         run: make market
+
+      # The build above runs the snapshot once, on a new DuckDB: one version per
+      # security, so no history to check. This replays vendor day 1 -> 2 -> 2 on a
+      # throwaway DuckDB and checks the history against the generator's manifest.
+      - name: Snapshot scenario (vendor day 1 -> 2 -> 2, throwaway DuckDB)
+        run: make market-snapshot-scenario
