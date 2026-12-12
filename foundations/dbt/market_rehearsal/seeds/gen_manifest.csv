@@ -1,2 +1,2 @@
-seed,n_events,expected_unmatched
-41,34,2
+seed,n_events,expected_unmatched,expected_snap_rows,expected_snap_deleted
+41,34,2,9,1
