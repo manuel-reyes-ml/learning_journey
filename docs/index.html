@@ -3,13 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Manuel Reyes — Analytics Engineer &amp; Data Engineer (AI-ready data platforms)</title>
-    <meta name="description" content="Analytics and data engineer building AI-ready data platforms for regulated finance: a 1099-R reconciliation pipeline in production, dbt-tested models and evaluation-gated AI. Open to Analytics Engineer and Data Engineer roles.">
+    <title>Manuel Reyes — Analytics Engineer, Data Engineer &amp; AI Engineer (AI-ready data platforms)</title>
+    <meta name="description" content="Analytics, data and AI engineer building AI-ready data platforms and production AI workflows for regulated finance: a 1099-R reconciliation pipeline and QA review agents in production, dbt-tested models and evaluation-gated AI. Open to Analytics Engineer, Data Engineer and AI Engineer roles.">
     <link rel="canonical" href="https://manuel-reyes-ml.github.io/learning_journey/">
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://manuel-reyes-ml.github.io/learning_journey/">
-    <meta property="og:title" content="Manuel Reyes — Analytics Engineer & Data Engineer">
-    <meta property="og:description" content="AI-ready data platforms for regulated finance. A 1099-R reconciliation pipeline in production, dbt-tested models, evaluation-gated AI. Open to roles.">
+    <meta property="og:title" content="Manuel Reyes — Analytics Engineer, Data Engineer & AI Engineer">
+    <meta property="og:description" content="AI-ready data platforms and production AI workflows for regulated finance. A 1099-R reconciliation pipeline and QA review agents in production, dbt-tested models, evaluation-gated AI. Open to roles.">
     <meta name="twitter:card" content="summary">
     <meta name="color-scheme" content="light">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -141,6 +141,11 @@
         .box-value { display: block; font-size: 1.9rem; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; margin-top: 4px; }
         .box-note { display: block; font-size: 0.82rem; color: var(--muted); margin-top: 2px; }
         .now { max-width: 70ch; }
+        .ops { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 14px; }
+        .ops li {
+            font-size: 0.88rem; font-weight: 600; padding: 5px 12px; border-radius: 999px;
+            background: #f3effe; color: var(--violet); border: 1px solid #e2d9fb;
+        }
         .fine { font-size: 0.85rem; color: var(--muted); margin-top: 8px; }
 
         /* Portfolio */
@@ -228,13 +233,13 @@
     <!-- Hero -->
     <header>
         <h1>Manuel Reyes</h1>
-        <p class="role">Analytics Engineer and Data Engineer, building AI-ready data platforms</p>
+        <p class="role">Analytics Engineer, Data Engineer and AI Engineer, building AI-ready data platforms and the AI agents that run on them</p>
         <div class="badges">
-            <span class="badge open">Open to Analytics Engineer and Data Engineer roles</span>
+            <span class="badge open">Open to Analytics Engineer, Data Engineer and AI Engineer roles</span>
             <span class="badge place">Available now</span>
         </div>
-        <p class="pitch">I build data pipelines that have to be right, because a wrong number becomes a wrong tax form. My 1099-R reconciliation pipeline runs in production in an ERISA-regulated retirement-plan operation, and I'm rebuilding it in public as a dbt-tested data platform.</p>
-        <p class="path">Path: business operations → <strong>Analytics / Data Engineer (AI-ready data)</strong> → Applied AI Engineer → <span class="nowrap">Forward-Deployed Engineer</span></p>
+        <p class="pitch">I build data pipelines that have to be right, because a wrong number becomes a wrong tax form, and I put AI to work on top of them. Some pipelines feed analysis; others run inside the product, feeding retrieval, agents and evaluation gates. Two systems I built run in production today: a 1099-R reconciliation pipeline in an ERISA-regulated retirement-plan operation, which I'm rebuilding in public as a dbt-tested data platform, and QA review agents used by the operations team at Daybright Financial.</p>
+        <p class="path">Path: business operations → <strong>Analytics, Data and AI Engineer</strong> → senior Applied AI Engineer → <span class="nowrap">Forward-Deployed Engineer</span></p>
         <nav class="contact" aria-label="Contact">
             <span class="email-group">
                 <a class="contact-link" href="mailto:manuelreyesv410@gmail.com">
@@ -255,6 +260,14 @@
         <p class="lead">Every project is held to one production standard, and every claim points to code you can open.</p>
         <div class="proof-grid">
             <div class="proof-item">
+                <h3>Two kinds of pipeline, one standard</h3>
+                <p>Analytical pipelines end in tested marts and a semantic layer. Operational pipelines feed retrieval, agents and evals while the system runs. Both get contracts, tests and lineage.</p>
+            </div>
+            <div class="proof-item">
+                <h3>Agents act, humans approve</h3>
+                <p>In production an agent reads freely but writes only through an approval gate: DataVault's proposed corrections, PostCheck's advisory verdicts, PolicyPulse's MCP write tools.</p>
+            </div>
+            <div class="proof-item">
                 <h3>Business logic in tested dbt models</h3>
                 <p>A declared grain, a unit test per rule and data contracts at the boundaries. Polars handles ingestion; pandas stays only at the Excel and plotting edges, recorded as an ADR.</p>
             </div>
@@ -274,11 +287,11 @@
         <div class="stack">
             <div class="stack-row">
                 <span class="stack-label">Shipped and in build</span>
-                <span class="chip">Python</span><span class="chip">SQL</span><span class="chip">dbt Core + DuckDB</span><span class="chip">Polars</span><span class="chip">pandas</span><span class="chip">pytest</span><span class="chip">GitHub Actions</span><span class="chip">Docker</span><span class="chip">uv</span><span class="chip">pre-commit</span><span class="chip">Anthropic SDK</span><span class="chip">RAG</span><span class="chip">FastMCP</span><span class="chip">DeepEval + RAGAS</span>
+                <span class="chip">Python</span><span class="chip">SQL</span><span class="chip">dbt Core + DuckDB</span><span class="chip">Polars</span><span class="chip">pandas</span><span class="chip">pytest</span><span class="chip">GitHub Actions</span><span class="chip">Docker</span><span class="chip">uv</span><span class="chip">pre-commit</span><span class="chip">Anthropic SDK</span><span class="chip">RAG</span><span class="chip">FastMCP</span><span class="chip">DeepEval + RAGAS</span><span class="chip">Microsoft 365 Copilot</span>
             </div>
             <div class="stack-row">
                 <span class="stack-label">Next</span>
-                <span class="chip next">Snowflake</span><span class="chip next">Airflow</span><span class="chip next">AWS (S3, ECS)</span><span class="chip next">Terraform</span><span class="chip next">Neo4j GraphRAG</span><span class="chip next">LangGraph</span>
+                <span class="chip next">Snowflake</span><span class="chip next">Airflow</span><span class="chip next">AWS (S3, ECS)</span><span class="chip next">Terraform</span><span class="chip next">Neo4j GraphRAG</span><span class="chip next">LangGraph</span><span class="chip next">Tableau</span>
             </div>
         </div>
     </section>
@@ -312,10 +325,25 @@
         <p class="fine">Public repos use synthetic data only. Claims are limited to mechanism and relative change: no participant, plan, client or employer-identifying data.</p>
     </section>
 
+    <!-- Production highlight: AI agents -->
+    <section aria-labelledby="agents-title">
+        <h2 id="agents-title">In production: AI QA review agents at Daybright Financial</h2>
+        <p class="lead">Prompt-only QA review agents I built in Microsoft 365 Copilot for retirement-plan operations. The operations team adopted them and still uses them for live quality review.</p>
+        <ul class="ops" aria-label="Operations the agents review">
+            <li>Distributions</li>
+            <li>Internal transfers</li>
+            <li>Enrollments</li>
+            <li>Contributions</li>
+            <li>Investment updates</li>
+        </ul>
+        <p class="now"><strong>Next:</strong> PostCheck rebuilds the distribution reviewer as an engineered agent: the posted export parsed deterministically, rules before the model, a multimodal read of the scanned packet, and a blocking eval gate on false-NIGO rate. My own Copilot reviewer is the incumbent it has to beat. <a href="https://github.com/manuel-reyes-ml/postcheck">See PostCheck</a></p>
+        <p class="fine">The agents' prompts and outputs stay with the employer.</p>
+    </section>
+
     <!-- Portfolio -->
     <section aria-labelledby="portfolio-title">
         <h2 id="portfolio-title">Portfolio</h2>
-        <p class="lead">Four flagships and two supporting projects, ordered by the roles I'm targeting. AI is <em>powered</em> where the model does the core job and <em>assisted</em> where a deterministic core must make the decision.</p>
+        <p class="lead">Four flagships and two supporting projects, ordered by the roles I'm targeting. AI is <em>powered</em> where the model does the core job and <em>assisted</em> where a deterministic core must make the decision. <strong>Shipping next: DataVault S2, PolicyPulse S1 and PostCheck S1, one flagship for each target role.</strong></p>
         <ul class="projects">
             <li class="project">
                 <div class="project-head">
@@ -338,14 +366,14 @@
                     <span class="ai-label">AI-powered QA review agent</span>
                     <span class="pill designed">Designed</span>
                 </div>
-                <p class="tier">Flagship for data engineering and applied AI</p>
+                <p class="tier">Flagship for analytics, data and AI engineering</p>
                 <p class="desc">Reviews posted retirement-plan distributions against the request packet and a versioned SOP. Each packet is claimed exactly once, the posted export is parsed deterministically, and a multimodal model reads the scanned forms; rules run first and the LLM handles only what's left. Every verdict lands in an append-only event log that feeds a dbt quality mart.</p>
                 <ul class="pca">
                     <li><b>Production</b> read-only by a tested invariant; a verdict is a recommendation, never an authorization</li>
                     <li><b>Cost</b> one eval suite run on Anthropic, Azure OpenAI and local Ollama</li>
                     <li><b>Architecture</b> declared grain (one row per packet per review run), ADRs, C4</li>
                 </ul>
-                <p class="note">Measured against a prompt-only reviewer already in use. The blocking gate is the false-NIGO rate, not accuracy.</p>
+                <p class="note">Measured against my own prompt-only Copilot reviewer, in use at Daybright Financial. The blocking gate is the false-NIGO rate, not accuracy.</p>
                 <p class="tech">Python, Anthropic SDK, Azure OpenAI, Ollama, Pydantic, dbt, DeepEval, FastMCP, Docker</p>
             </li>
             <li class="project">
@@ -354,7 +382,7 @@
                     <span class="ai-label">AI-powered policy assistant</span>
                     <span class="pill build">In build</span>
                 </div>
-                <p class="tier">Flagship for applied AI</p>
+                <p class="tier">Flagship for AI engineering</p>
                 <p class="desc">Answers policy questions with cited sources and escalates when it isn't sure. It starts as RAG over ChromaDB and grows into GraphRAG with Neo4j, with access control enforced at retrieval time.</p>
                 <ul class="pca">
                     <li><b>Production</b> RAGAS and DeepEval gates are merge conditions; exposes a FastMCP server</li>
@@ -369,7 +397,7 @@
                     <span class="ai-label">AI-assisted trading research</span>
                     <span class="pill build">In build</span>
                 </div>
-                <p class="tier">Flagship for applied AI and execution safety</p>
+                <p class="tier">Flagship for AI engineering and execution safety</p>
                 <p class="desc">Takes a trading strategy from backtest to paper to live. An LLM analyst reads aggregated backtest results and proposes hypotheses; a deterministic core owns every order, and the live path requires human sign-off and has a kill switch.</p>
                 <ul class="pca">
                     <li><b>Production</b> sealed out-of-sample vault, walk-forward validation, intended-vs-filled reconciliation</li>
@@ -419,12 +447,12 @@
             </li>
             <li class="stage">
                 <div>
-                    <h3>Stage 2: Analytics / Data Engineer, AI-ready data</h3>
-                    <p class="when"><strong>Target role</strong>, months 9–20</p>
+                    <h3>Stage 2: Analytics, Data or AI Engineer</h3>
+                    <p class="when"><strong>Target roles</strong>, months 9–20</p>
                 </div>
                 <div>
-                    <p>dbt on Snowflake, Airflow, data contracts and a Docker/ECS deploy, plus AI-ready data: embedding pipelines, PII-safe corpus preparation and point-in-time datasets.</p>
-                    <p>Exams: Fabric Data Engineer (DP-700), AWS Data Engineer Associate.</p>
+                    <p>dbt on Snowflake, Airflow, data contracts and a Docker/ECS deploy, plus AI-ready data: embedding pipelines, PII-safe corpus preparation and point-in-time datasets. On that data, production AI: RAG, agents and evaluation gates in PolicyPulse and PostCheck.</p>
+                    <p>Ship, then search: DataVault S2, PolicyPulse S1 and PostCheck S1 ship before a broad search. Exams: Fabric Data Engineer (DP-700), AWS Data Engineer Associate.</p>
                 </div>
             </li>
             <li class="stage">
