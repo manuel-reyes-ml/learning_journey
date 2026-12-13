@@ -1,11 +1,12 @@
-# 📚 Learning Journey — Business Operations → AI-Ready Analytics & Data Engineering → Applied AI
+# 📚 Learning Journey — Business Operations → Analytics, Data & AI Engineering → Applied AI
 
 The learning record behind my portfolio: what I'm studying, why, and in what order.
 **3 stages · ~32 months · 25 hrs/week · evidence over keywords.**
 
-> **Now:** Stage 1 of 3 — *Internal AI Builder* (the build work, not a job title)
-> **Targeting:** Analytics Engineer (first door) · Data Engineer (parallel) — on AI-ready data platforms · 🟢 open to roles
-> **Next gate:** DataVault S2 hardening shipped — the evidence that exits Stage 1
+> **Now:** Stage 1 of 3 — *Internal AI Builder* (the build work, not a job title)\
+> **Targeting:** Analytics Engineer (first door) · Data Engineer · AI Engineer — AI-ready data platforms and the AI that runs on them · 🟢 open to roles\
+> **Next gate:** DataVault S2 hardening shipped — the evidence that exits Stage 1\
+> **Ship, then search:** DataVault S2 · PolicyPulse S1 · PostCheck S1 — one shipped flagship per target role before a broad search\
 > **Long term:** Applied AI Engineer → Forward-Deployed Engineer
 
 [![Roadmap](https://img.shields.io/badge/Roadmap-v10.0-28a745)](https://manuel-reyes-ml.github.io/learning_journey/roadmap.html)
@@ -29,16 +30,17 @@ The learning record behind my portfolio: what I'm studying, why, and in what ord
 | Stage | Months | Goal | Exit evidence | Exams |
 |---|---|---|---|---|
 | **1 · Internal AI Builder** 🟢 | 1–8 | Production Python, SQL + dbt, eval-first applied AI | **DataVault S2 hardening shipped** | AI-901 |
-| **2 · Analytics / Data Engineer (AI-ready data)** 🎯 | 9–20 | dbt + one warehouse deep, orchestration, contracts, deploy, AI-ready data | First AE/DE role; DataVault production-hardened | DP-700 · AWS DEA-C01 |
+| **2 · Analytics / Data / AI Engineer (AI-ready data)** 🎯 | 9–20 | dbt + one warehouse deep, orchestration, contracts, deploy, AI-ready data; RAG, agents and eval gates in production | DataVault, PolicyPulse and PostCheck shipped; first AE / DE / AI Engineer role | DP-700 · AWS DEA-C01 |
 | **3 · Applied AI → FDE** | 21–32 | Production agentic systems, eval-as-engineering, discovery & decomposition | Applied AI Engineer role; FDE apply list | AI-103 · NCA-GENL · Databricks GenAI · Neo4j |
 
 **The rules that govern it**
 
 - **Evidence gates, not dates.** Stage 1 exits when DataVault S2 ships: ingestion → dbt-tested models in CI → Airflow → data contracts → Docker/ECS → monitoring, with ADRs, a C4 view and a written postmortem.
 - **Priority guardrail.** Until that gate, Analytics/Data Engineering build hours ≥ Applied-AI hours, every fortnight. After it, Applied AI becomes the majority lane.
+- **Ship, then search.** The broad search opens when DataVault S2, PolicyPulse S1 and PostCheck S1 have all shipped — one flagship per target role. Until then, referral-led conversations only.
 - **Replace, not stack.** A new course or credential must displace something of lesser signal, and must feed a named project.
 - **One system per project.** Each project evolves S1 → S3; nothing is rebuilt per stage.
-- **Not a generic Data Analyst search.** The target is AE/DE. Domain-bridge data roles at retirement recordkeepers count only when they require SQL plus a warehouse or automation platform.
+- **Not a generic Data Analyst search.** The targets are Analytics Engineer (first), Data Engineer and AI Engineer. Domain-bridge data roles at retirement recordkeepers count only when they require SQL plus a warehouse or automation platform.
 
 ---
 
