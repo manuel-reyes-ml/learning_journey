@@ -1,12 +1,12 @@
 # 📚 Learning Journey — Business Operations → Analytics, Data & AI Engineering → Applied AI
 
-The learning record behind my portfolio: what I'm studying, why, and in what order.
+The learning record behind my portfolio: what I'm studying, why, and in what order.\
 **3 stages · ~32 months · 25 hrs/week · evidence over keywords.**
 
 > **Now:** Stage 1 of 3 — *Internal AI Builder* (the build work, not a job title)\
-> **Targeting:** Analytics Engineer (first door) · Data Engineer · AI Engineer — AI-ready data platforms and the AI that runs on them · 🟢 open to roles\
-> **Next gate:** DataVault S2 hardening shipped — the evidence that exits Stage 1\
-> **Ship, then search:** DataVault S2 · PolicyPulse S1 · PostCheck S1 — one shipped flagship per target role before a broad search\
+> **Targeting:** Analytics Engineer (first door) · Data Engineer · AI Engineer · 🟢 open to roles\
+> **Next gate:** DataVault S2 hardening shipped, which exits Stage 1\
+> **Ship, then search:** DataVault S2 · PolicyPulse S1 · PostCheck S1, one flagship per target role\
 > **Long term:** Applied AI Engineer → Forward-Deployed Engineer
 
 [![Roadmap](https://img.shields.io/badge/Roadmap-v10.0-28a745)](https://manuel-reyes-ml.github.io/learning_journey/roadmap.html)
@@ -33,14 +33,21 @@ The learning record behind my portfolio: what I'm studying, why, and in what ord
 | **2 · Analytics / Data / AI Engineer (AI-ready data)** 🎯 | 9–20 | dbt + one warehouse deep, orchestration, contracts, deploy, AI-ready data; RAG, agents and eval gates in production | DataVault, PolicyPulse and PostCheck shipped; first AE / DE / AI Engineer role | DP-700 · AWS DEA-C01 |
 | **3 · Applied AI → FDE** | 21–32 | Production agentic systems, eval-as-engineering, discovery & decomposition | Applied AI Engineer role; FDE apply list | AI-103 · NCA-GENL · Databricks GenAI · Neo4j |
 
-**The rules that govern it**
+### The rules that govern it
 
-- **Evidence gates, not dates.** Stage 1 exits when DataVault S2 ships: ingestion → dbt-tested models in CI → Airflow → data contracts → Docker/ECS → monitoring, with ADRs, a C4 view and a written postmortem.
-- **Priority guardrail.** Until that gate, Analytics/Data Engineering build hours ≥ Applied-AI hours, every fortnight. After it, Applied AI becomes the majority lane.
-- **Ship, then search.** The broad search opens when DataVault S2, PolicyPulse S1 and PostCheck S1 have all shipped — one flagship per target role. Until then, referral-led conversations only.
-- **Replace, not stack.** A new course or credential must displace something of lesser signal, and must feed a named project.
+**🚦 Gates**
+- **Evidence, not dates.** Stage 1 exits when DataVault S2 ships, with ADRs, a C4 view and a written postmortem.
+  `ingestion → dbt-tested models in CI → Airflow → data contracts → Docker/ECS → monitoring`
+- **Priority guardrail.** Until that gate, Analytics/Data Engineering hours ≥ Applied-AI hours, every fortnight. After it, Applied AI leads.
+
+**🎯 Search**
+- **Ship, then search.** The broad search opens when DataVault S2, PolicyPulse S1 and PostCheck S1 have all shipped. Until then, referral-led conversations only.
+- **Three targets, in order.** Analytics Engineer, Data Engineer, AI Engineer. Not a generic Data Analyst search.
+- **Domain-bridge roles count only with real tooling.** Data roles at retirement recordkeepers qualify when they require SQL plus a warehouse or automation platform.
+
+**📚 Learning**
+- **Replace, not stack.** A new course or credential must displace something weaker and feed a named project.
 - **One system per project.** Each project evolves S1 → S3; nothing is rebuilt per stage.
-- **Not a generic Data Analyst search.** The targets are Analytics Engineer (first), Data Engineer and AI Engineer. Domain-bridge data roles at retirement recordkeepers count only when they require SQL plus a warehouse or automation platform.
 
 ---
 
@@ -97,7 +104,8 @@ Status: ✅ done · 🚧 in progress · 📅 next · ⏸️ conditional (taken o
 
 ## 🎓 Credentials
 
-**Ladder:** shipped systems → accredited degree → proctored exams → coursework certificates → completion certificates. Exams clear filters; shipped systems win offers. **All self-funded.**
+**Ladder:** shipped systems → accredited degree → proctored exams → coursework certificates → completion certificates.\
+Exams clear filters; shipped systems win offers. **All self-funded.**
 
 **Committed — 7 exams, ≈ $904**
 
@@ -122,13 +130,18 @@ Status: ✅ done · 🚧 in progress · 📅 next · ⏸️ conditional (taken o
 
 Ceiling if every conditional fires: ≈ $1,594 (≈ $1,719 with both Claude exams), spread across three stages.
 
-**Coursework certificates** — IBM Generative AI Engineering · DeepLearning.AI Data Engineering (with AWS) · Snowflake Data Engineering · IBM AI-Native Data Engineering (selected courses). Learning evidence; the capstone is the deliverable, not the PDF.
+**Coursework certificates:** IBM Generative AI Engineering · DeepLearning.AI Data Engineering (with AWS) · Snowflake Data Engineering · IBM AI-Native Data Engineering (selected courses).\
+They are learning evidence: the capstone is the deliverable, not the PDF.
 
 ### Degree track
 
-- **Now:** B.S., Industrial & Systems Engineering
-- **Bridge (Nov 2026 – Feb 2027):** CU Boulder graduate Data Structures & Algorithms pathway — a graded US graduate transcript, preparation for Graduate Algorithms, and automatic admission to the [CU Boulder MS-CS](https://www.coursera.org/degrees/ms-computer-science-boulder) as the documented fallback
-- **Target:** [Georgia Tech OMSCS](https://omscs.gatech.edu/), Computing Systems — applying Aug 2027 for Spring 2028 (≈ $10–11K). Data-engineering courses first (Databases, Distributed Computing, Cloud Systems), then AI electives (Deep Learning, NLP, [ML for Trading](https://omscs.gatech.edu/cs-7646-machine-learning-trading)). Coursework substitutes for overlapping self-study; academic work stays out of public repos.
+| Step | What | When |
+|---|---|---|
+| **Now** | B.S., Industrial & Systems Engineering | Done |
+| **Bridge** | CU Boulder graduate Data Structures & Algorithms pathway (3 credits): a graded US transcript, Graduate Algorithms prep, and automatic admission to the [CU Boulder MS-CS](https://www.coursera.org/degrees/ms-computer-science-boulder) as the fallback | Nov 2026 – Feb 2027 |
+| **Target** | [Georgia Tech OMSCS](https://omscs.gatech.edu/), Computing Systems (≈ $10–11K). Data-engineering courses first (Databases, Distributed Computing, Cloud Systems), then AI electives (Deep Learning, NLP, [ML for Trading](https://omscs.gatech.edu/cs-7646-machine-learning-trading)) | Apply Aug 2027 for Spring 2028 |
+
+Coursework replaces overlapping self-study, and academic work stays out of public repos.
 
 ---
 
@@ -144,11 +157,18 @@ Ceiling if every conditional fires: ≈ $1,594 (≈ $1,719 with both Claude exam
 
 ## 🤖 How I work — environment & AI workflow
 
-- **Editor:** VS Code (Python, SQL, Jupyter) — hosts both agent harnesses; Cursor retired Dec 2026 ([ADR-0013](docs/adr/0013-rules-source-out-of-cursor.md))
-- **Agent harness:** Claude Code plans and reviews; OpenCode executes the approved task brief — one portable `AGENTS.md` contract drives both. A guard hook blocks agent `git commit` / `push`, so every commit is made by a human. Agents: Claude models may read all data, including real data (read-only, with approval); OpenCode's models get code and synthetic data only. Project code: real data goes only to the Claude API or Azure OpenAI; every other provider gets synthetic data. Decisions are recorded in [`docs/adr/`](docs/adr/).
-- **Models:** Anthropic SDK (primary) and Azure OpenAI — the two providers for real data · Gemini and OpenRouter (synthetic data only) · local models (Ollama, LM Studio) no longer used
-- **Python:** 3.14, standard GIL build · `uv` with a committed `uv.lock` · ruff · mypy (CI-only, by ADR) · pytest
-- **Commit boundary:** pinned pre-commit hooks — a strict subset of CI — `ruff-check` → `ruff-format`, `uv-lock`, `gitleaks`, `detect-private-key`, `nbstripout` where notebooks exist, and Conventional Commits on the `commit-msg` stage
+| Area | Setup |
+|---|---|
+| **Editor** | VS Code (Python, SQL, Jupyter) hosts both agent harnesses. Cursor retired Dec 2026 ([ADR-0013](docs/adr/0013-rules-source-out-of-cursor.md)) |
+| **Agent harness** | Claude Code plans and reviews; OpenCode executes the approved task brief. One portable `AGENTS.md` contract drives both |
+| **Who commits** | A guard hook blocks agent `git commit` / `push`, so every commit is made by a human |
+| **Agent data access** | Claude models: all data, real data read-only and with approval · OpenCode models: code and synthetic data only |
+| **Project-code data access** | Real data goes only to the Claude API or Azure OpenAI · every other provider gets synthetic data |
+| **Models** | Anthropic SDK (primary) · Azure OpenAI · Gemini and OpenRouter (synthetic only) · no local models (Ollama, LM Studio retired) |
+| **Python** | 3.14, standard GIL build · `uv` with a committed `uv.lock` · ruff · mypy (CI-only, by ADR) · pytest |
+| **Commit boundary** | Pinned pre-commit hooks, a strict subset of CI: `ruff-check` → `ruff-format`, `uv-lock`, `gitleaks`, `detect-private-key`, `nbstripout` where notebooks exist, Conventional Commits on `commit-msg` |
+
+Decisions are recorded in [`docs/adr/`](docs/adr/).
 
 ```bash
 git clone https://github.com/manuel-reyes-ml/learning_journey.git && cd learning_journey
