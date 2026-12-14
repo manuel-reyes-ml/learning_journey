@@ -59,7 +59,7 @@ Status: ✅ done · 🚧 in progress · 📅 next · ⏸️ conditional (taken o
 
 **Analytics & data engineering first**
 - 🚧 [Mode SQL Tutorial](https://mode.com/sql-tutorial/) — SQL is the single most load-bearing AE/DE skill
-- 🚧 [dbt Fundamentals](https://learn.getdbt.com/courses/dbt-fundamentals) → [dbt Advanced Learning Paths](https://learn.getdbt.com/) — pulled forward from Stage 2; DataVault's reconciliation rules become tested dbt models (dbt Core + DuckDB)
+- 🚧 [dbt Fundamentals](https://learn.getdbt.com/courses/dbt-fundamentals) → [dbt Certified Developer Path](https://learn.getdbt.com/) — pulled forward from Stage 2; DataVault's reconciliation rules become tested dbt models (dbt Core + DuckDB)
 - 📖 *The Data Warehouse Toolkit* (Kimball & Ross) — dimensional modeling and declaring the grain
 
 **CS & Python foundations**
