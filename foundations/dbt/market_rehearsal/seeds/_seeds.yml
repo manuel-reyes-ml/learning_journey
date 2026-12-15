@@ -24,3 +24,12 @@ seeds:
       - name: expected_snap_deleted
         description: "Deleted-marker rows after vendor day 1 -> day 2."
         data_tests: [not_null]
+
+  - name: nyse_holidays
+    description: "NYSE holidays calendar list from 2015-01-01 to 2030-12-31"
+    config:
+      column_types:
+        holiday_date: date
+    columns:
+      - name: holiday_date
+        data_tests: [unique, not_null]
