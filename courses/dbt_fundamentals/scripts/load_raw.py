@@ -53,9 +53,9 @@ TABLES: Final[tuple[RawTable, ...]] = (
         "customers",
         file="jaffle_shop_customers.csv",
         columns={
-            "id": "BIGINT",
-            "first_name": "VARCHAR",
-            "last_name": "VARCHAR",
+            "ID": "BIGINT",
+            "FIRST_NAME": "VARCHAR",
+            "LAST_NAME": "VARCHAR",
         },
     ),
     RawTable(
@@ -178,10 +178,14 @@ def _check_header(path: Path, expected: list[str]) -> None:
     with path.open(encoding="utf-8", newline="") as f:
         header = next(csv.reader(f), list[str]())
     if header != expected:
+        header_repr = ", ".join(repr(word) for word in header)
         raise DataContractError(
             f"{path.name} does not match its column contract",
             hint="Regenerate the csv files, or update TABLES if the contract changed on purpose.",
-            details={"expected": ", ".join(expected), "found": ", ".join(header) or "(empty file)"},
+            details={
+                "expected": ", ".join(repr(word) for word in expected),
+                "found": header_repr or "(empty file)",
+            },
         )
     log.debug("header_checked", file=path.name, columns=len(header))
 
