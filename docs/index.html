@@ -4,12 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Manuel Reyes — Analytics Engineer, Data Engineer &amp; AI Engineer (AI-ready data platforms)</title>
-    <meta name="description" content="Analytics, data and AI engineer building AI-ready data platforms and production AI workflows for regulated finance: a 1099-R reconciliation pipeline and QA review agents in production, dbt-tested models and evaluation-gated AI. Open to Analytics Engineer, Data Engineer and AI Engineer roles.">
+    <meta name="description" content="Analytics, data and AI engineer building AI-ready data platforms and production AI workflows for regulated industries: a 1099-R reconciliation pipeline and QA review agents in production, dbt-tested models and evaluation-gated AI. Open to Analytics Engineer, Data Engineer and AI Engineer roles.">
     <link rel="canonical" href="https://manuel-reyes-ml.github.io/learning_journey/">
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://manuel-reyes-ml.github.io/learning_journey/">
     <meta property="og:title" content="Manuel Reyes — Analytics Engineer, Data Engineer & AI Engineer">
-    <meta property="og:description" content="AI-ready data platforms and production AI workflows for regulated finance. A 1099-R reconciliation pipeline and QA review agents in production, dbt-tested models, evaluation-gated AI. Open to roles.">
+    <meta property="og:description" content="AI-ready data platforms and production AI workflows for regulated industries. A 1099-R reconciliation pipeline and QA review agents in production, dbt-tested models, evaluation-gated AI. Open to roles.">
     <meta name="twitter:card" content="summary">
     <meta name="color-scheme" content="light">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -59,7 +59,11 @@
 
         /* Hero */
         h1 { font-size: 2.75rem; font-weight: 800; line-height: 1.1; letter-spacing: -0.02em; }
-        .role { font-size: 1.25rem; font-weight: 600; color: var(--indigo); margin-top: 6px; }
+        .role { font-size: 1.25rem; font-weight: 600; color: var(--indigo); margin-top: 6px; max-width: 40ch; line-height: 1.35; }
+        .titles { font-size: 0.98rem; font-weight: 600; color: var(--muted); margin-top: 8px; letter-spacing: 0.01em; }
+        .facts { list-style: none; display: grid; gap: 6px; margin-top: 12px; max-width: 66ch; }
+        .facts li { padding-left: 16px; position: relative; }
+        .facts li::before { content: ""; position: absolute; left: 0; top: 0.62em; width: 7px; height: 7px; border-radius: 50%; background: var(--indigo); }
         .badges { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0 16px; }
         .badge {
             display: inline-flex; align-items: center; gap: 8px;
@@ -141,6 +145,14 @@
         .box-value { display: block; font-size: 1.9rem; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; margin-top: 4px; }
         .box-note { display: block; font-size: 0.82rem; color: var(--muted); margin-top: 2px; }
         .now { max-width: 70ch; }
+        .steps { list-style: none; counter-reset: step; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; margin: 12px 0; max-width: 70ch; }
+        .steps li { counter-increment: step; display: flex; gap: 10px; align-items: baseline; font-size: 0.95rem; }
+        .steps li::before {
+            content: counter(step); flex: none; width: 22px; height: 22px; border-radius: 50%;
+            display: inline-grid; place-items: center; font-size: 0.78rem; font-weight: 700;
+            background: var(--indigo); color: #fff; transform: translateY(-1px);
+        }
+        .callout { margin: -6px 0 16px; padding: 10px 14px; border-left: 4px solid var(--indigo); background: #eef0ff; border-radius: 0 8px 8px 0; font-size: 0.95rem; }
         .ops { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 14px; }
         .ops li {
             font-size: 0.88rem; font-weight: 600; padding: 5px 12px; border-radius: 999px;
@@ -220,6 +232,8 @@
             .addr { display: none; }
             .addr-short { display: inline; }
             .pca li { grid-template-columns: 1fr; gap: 0; }
+            .steps { grid-template-columns: 1fr; }
+            .role { font-size: 1.15rem; }
             .btn { width: 100%; text-align: center; }
         }
         @media (prefers-reduced-motion: reduce) {
@@ -233,12 +247,18 @@
     <!-- Hero -->
     <header>
         <h1>Manuel Reyes</h1>
-        <p class="role">Analytics Engineer, Data Engineer and AI Engineer, building AI-ready data platforms and the AI agents that run on them</p>
+        <p class="role">Building AI-ready data platforms and the AI agents that run on them, for regulated industries</p>
+        <p class="titles"><span class="nowrap">Analytics Engineer</span> · <span class="nowrap">Data Engineer</span> · <span class="nowrap">AI Engineer</span></p>
         <div class="badges">
-            <span class="badge open">Open to Analytics Engineer, Data Engineer and AI Engineer roles</span>
+            <span class="badge open">Open to roles</span>
             <span class="badge place">Available now</span>
         </div>
-        <p class="pitch">I build data pipelines that have to be right, because a wrong number becomes a wrong tax form, and I put AI to work on top of them. Some pipelines feed analysis; others run inside the product, feeding retrieval, agents and evaluation gates. Two systems I built run in production today: a 1099-R reconciliation pipeline in an ERISA-regulated retirement-plan operation, which I'm rebuilding in public as a dbt-tested data platform, and QA review agents used by the operations team at Daybright Financial.</p>
+        <p class="pitch">I build data pipelines that have to be right, because a wrong number becomes a wrong tax form. Then I put AI to work on top of them.</p>
+        <ul class="facts">
+            <li><strong>Pipelines for analysis:</strong> tested dbt models, a declared grain, a semantic layer.</li>
+            <li><strong>Pipelines inside the product:</strong> feeding retrieval, agents and evaluation gates.</li>
+            <li><strong>In production today:</strong> a 1099-R reconciliation pipeline and QA review agents at Daybright Financial.</li>
+        </ul>
         <p class="path">Path: business operations → <strong>Analytics, Data and AI Engineer</strong> → senior Applied AI Engineer → <span class="nowrap">Forward-Deployed Engineer</span></p>
         <nav class="contact" aria-label="Contact">
             <span class="email-group">
@@ -336,14 +356,22 @@
             <li>Contributions</li>
             <li>Investment updates</li>
         </ul>
-        <p class="now"><strong>Next:</strong> PostCheck rebuilds the distribution reviewer as an engineered agent: the posted export parsed deterministically, rules before the model, a multimodal read of the scanned packet, and a blocking eval gate on false-NIGO rate. My own Copilot reviewer is the incumbent it has to beat. <a href="https://github.com/manuel-reyes-ml/postcheck">See PostCheck</a></p>
+        <p class="now"><strong>Next:</strong> <a href="https://github.com/manuel-reyes-ml/postcheck">PostCheck</a> rebuilds the distribution reviewer as an engineered agent.</p>
+        <ol class="steps">
+            <li>Parse the posted export deterministically</li>
+            <li>Run the rules before the model</li>
+            <li>Read the scanned packet with a multimodal model</li>
+            <li>Block on an eval gate: false-NIGO rate</li>
+        </ol>
+        <p class="now">My own Copilot reviewer is the incumbent it has to beat.</p>
         <p class="fine">The agents' prompts and outputs stay with the employer.</p>
     </section>
 
     <!-- Portfolio -->
     <section aria-labelledby="portfolio-title">
         <h2 id="portfolio-title">Portfolio</h2>
-        <p class="lead">Four flagships and two supporting projects, ordered by the roles I'm targeting. AI is <em>powered</em> where the model does the core job and <em>assisted</em> where a deterministic core must make the decision. <strong>Shipping next: DataVault S2, PolicyPulse S1 and PostCheck S1, one flagship for each target role.</strong></p>
+        <p class="lead">Four flagships and two supporting projects, ordered by the roles I'm targeting. AI is <em>powered</em> where the model does the core job and <em>assisted</em> where a deterministic core decides.</p>
+        <p class="callout"><strong>Shipping next:</strong> DataVault S2 · PolicyPulse S1 · PostCheck S1, one flagship for each target role.</p>
         <ul class="projects">
             <li class="project">
                 <div class="project-head">
@@ -352,7 +380,7 @@
                     <span class="pill live">S1 live, S2 in build</span>
                 </div>
                 <p class="tier">Flagship for analytics and data engineering</p>
-                <p class="desc">The live reconciliation pipeline, hardened into a governed data platform: dbt-tested models with a declared grain, data contracts, Airflow, a Docker/ECS deploy, monitoring and a semantic layer. An LLM explains exceptions and, in Stage 3, proposes corrections; a human approves every write.</p>
+                <p class="desc">The live reconciliation pipeline, hardened into a governed data platform with a semantic layer. An LLM explains exceptions and, in Stage 3, proposes corrections; a human approves every write.</p>
                 <ul class="pca">
                     <li><b>Production</b> live in a regulated operation; success rate held against a freshness SLA</li>
                     <li><b>Cost</b> 95% less weekly effort; relative figures only</li>
@@ -367,7 +395,7 @@
                     <span class="pill designed">Designed</span>
                 </div>
                 <p class="tier">Flagship for analytics, data and AI engineering</p>
-                <p class="desc">Reviews posted retirement-plan distributions against the request packet and a versioned SOP. Each packet is claimed exactly once, the posted export is parsed deterministically, and a multimodal model reads the scanned forms; rules run first and the LLM handles only what's left. Every verdict lands in an append-only event log that feeds a dbt quality mart.</p>
+                <p class="desc">Reviews posted distributions against the request packet and a versioned SOP. Each packet is claimed exactly once; rules run first and a multimodal model handles what's left. Every verdict lands in an append-only log that feeds a dbt quality mart.</p>
                 <ul class="pca">
                     <li><b>Production</b> read-only by a tested invariant; a verdict is a recommendation, never an authorization</li>
                     <li><b>Cost</b> one eval suite run on Anthropic, Azure OpenAI and local Ollama</li>
@@ -414,7 +442,7 @@
                     <span class="pill build">In build</span>
                 </div>
                 <p class="tier">Supporting project, small-cap research</p>
-                <p class="desc">An LLM reads SEC filings under a faithfulness gate (≥ 0.9), and an ML model on a point-in-time event study predicts which trigger events follow through, reported as calibrated lift with false-discovery control, never as returns.</p>
+                <p class="desc">An LLM reads SEC filings under a faithfulness gate (≥ 0.9). An ML model on a point-in-time event study predicts which triggers follow through, reported as calibrated lift with false-discovery control, never as returns.</p>
                 <p class="tech">Python, edgartools, DuckDB, scikit-learn, LightGBM, Anthropic SDK, DeepEval</p>
             </li>
             <li class="project">
