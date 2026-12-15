@@ -52,3 +52,13 @@ models:
             column_name: "ticker || '|' || session_date"
           # config:                                         # how the test behaves (severity, where…)
           #   severity: error
+
+  - name: int_market__all_dates
+    description: "Grain of dates in date data type for specific period of time."
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: date_day
+        data_type: date
+        data_tests: [unique, not_null]
