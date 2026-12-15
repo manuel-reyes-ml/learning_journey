@@ -175,3 +175,30 @@ models:
         description: "True on the open, not-deleted version: exactly one per live security."
         data_type: boolean
         data_tests: [not_null]
+
+  - name: dim_market__dates_flag_holiday
+    description: >
+      Grain, one row per calendar date with columns to specify if date is holiday,
+      weekend day or trading day.
+    config:
+      contract:
+        enforced: true
+      meta:
+        maturity: medium
+    columns:
+      - name: date_day
+        description: "Each calendar date for a specific period of time."
+        data_type: date
+        data_tests: [unique, not_null]
+      - name: is_holiday
+        description: "True if date is holiday."
+        data_type: boolean
+        data_tests: [not_null]
+      - name: is_weekend
+        description: "True if date is weekend."
+        data_type: boolean
+        data_tests: [not_null]
+      - name: is_trading_day
+        description: "True if date is a valid trading day."
+        data_type: boolean
+        data_tests: [not_null]
