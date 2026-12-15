@@ -171,7 +171,7 @@ def print_error(
     hint: Regenerate the seed files, then rerun this loader.
     """
     label = f"error[{code}]" if code else "[error]"
-    err.print(Text.assemble((label, "bold red"), ": ", scrub(message)), soft_wrap=True)
+    err.print(Text.assemble((label, "bold red"), ": ", (scrub(message), "red")), soft_wrap=True)
     if details:
         width = max(len(key) for key in details) + 1
         for key, value in details.items():
