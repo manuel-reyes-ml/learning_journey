@@ -72,6 +72,7 @@ members = [
 [tool.ruff]
 line-length = 100
 target-version = "py314"
+src = [".", "foundations/src"]  # ← lets Ruff find learning_journey from course scripts
 per-file-target-version = { "courses/dbt_fundamentals/models/**/*.py" = "py312" }
 
 [tool.ruff.lint]
