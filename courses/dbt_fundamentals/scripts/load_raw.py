@@ -179,7 +179,9 @@ def _check_header(path: Path, expected: list[str]) -> None:
     ``read_csv(columns=...)`` maps by *position*, so without this check a
     reordered or renamed column would load silently into the wrong field.
     """
-    with path.open(encoding="utf-8", newline="") as f:
+    # utf-8-sig removes a BOM if there is one and changes nothing if
+    # there isn't, so it's safe to use always.
+    with path.open(encoding="utf-8-sig", newline="") as f:
         header = next(csv.reader(f), list[str]())
     if header != expected:
         header_repr = ", ".join(repr(word) for word in header)
@@ -231,7 +233,7 @@ def _connect(dbt_path: Path) -> duckdb.DuckDBPyConnection:
 
     Parameters
     ----------
-    db_path : Path
+    dbt_path : Path
         The database file; created if it does not exist.
 
     Returns
@@ -327,7 +329,7 @@ def _load_table(con: duckdb.DuckDBPyConnection, t: RawTable, path: Path) -> Tabl
             details={"table": t.name},
         )
 
-    log.info("table_loaded", schema=RAW_SCHEMA, table=t.name, row=rows)
+    log.info("table_loaded", schema=RAW_SCHEMA, table=t.name, rows=rows)
 
     return TableLoad(table=t.name, rows=rows)
 
@@ -427,7 +429,7 @@ def render_report(report: LoadReport) -> None:
     )
 
     for t in report.tables:
-        cli.out.print(f"    [gree]Loaded[/] table: {t.table}, rows: {t.rows:,}")
+        cli.out.print(f"    [green]Loaded[/] table: {t.table}, rows: {t.rows:,}")
 
 
 def _load_and_report(args: LoaderArgs) -> None:
