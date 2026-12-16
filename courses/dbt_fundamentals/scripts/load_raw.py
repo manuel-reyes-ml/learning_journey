@@ -16,6 +16,10 @@ try:
     import duckdb
     from rich.text import Text
 
+    # Without a src setting, Ruff only looks in ./ and ./src at the repo root. Your package is
+    # in foundations/src/learning_journey, so the root config can't see it. Ruff then treats
+    # learning_journey like any outside library and wants it in the same group as duckdb and
+    # rich, sorted alphabetically. That's why it flags the whole block.
     from learning_journey import cli
     from learning_journey.errors import DataContractError, InputNotFoundError, ResourceBusyError
     from learning_journey.logging_setup import get_logger
@@ -62,22 +66,22 @@ TABLES: Final[tuple[RawTable, ...]] = (
         "orders",
         file="jaffle_shop_orders.csv",
         columns={
-            "id": "BIGINT",
-            "user_id": "BIGINT",
-            "order_date": "DATE",
-            "status": "VARCHAR",
+            "ID": "BIGINT",
+            "USER_ID": "BIGINT",
+            "ORDER_DATE": "DATE",
+            "STATUS": "VARCHAR",
         },
     ),
     RawTable(
         "payments",
         file="stripe_payments.csv",
         columns={
-            "id": "BIGINT",
-            "orderid": "BIGINT",
-            "payment_method": "VARCHAR",
-            "status": "VARCHAR",
-            "amount": "BIGINT",
-            "created": "DATE",
+            "ID": "BIGINT",
+            "ORDERID": "BIGINT",
+            "PAYMENT_METHOD": "VARCHAR",
+            "STATUS": "VARCHAR",
+            "AMOUNT": "BIGINT",
+            "CREATED": "DATE",
         },
     ),
 )
