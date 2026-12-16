@@ -50,6 +50,8 @@ class RawTable:
 
 
 # Explicit column types are a data contract at the point where data enters the warehouse.
+# Same query works from dbt models. DuckDB keeps your capitalization but ignores it
+# when matching names in a SQL query.
 TABLES: Final[tuple[RawTable, ...]] = (
     RawTable(
         "customers",
