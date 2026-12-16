@@ -10,7 +10,7 @@ config-version: 2
 # The `source-paths` config, for example, states that models in this project can be
 # found in the "models/" directory. You probably won't need to change these!
 model-paths: ["models"]
-analysis-paths: ["analysis"]
+analysis-paths: ["analyses"]
 test-paths: ["tests"]
 seed-paths: ["seeds"]
 macro-paths: ["macros"]
@@ -31,9 +31,12 @@ clean-targets: # directories to be removed by `dbt clean`
 # config in model takes precedence over configuratio in dbt_project.yml
 models:
   jaffle_shop:
+    utilities:
+      +materialized: view
+      int_dates__flag_holidays:
+        # dbt v2 does render Jinja in dbt_project.yml
+        +enabled: "{{ target.type == 'snowflake' }}"
     staging:
       +materialized: view
     marts: # These queries are going to be run very often from BI users.
-      +materialized: table
-    utilities:
       +materialized: table
