@@ -35,9 +35,6 @@ COMMAND: Final[str] = "load_dbt_fundamentals_duckdb"
 # dbt 2.0.11 (reads storage 64-68 = DuckDB ≤ 1.5.x). Remove when dbt ships a 2.0 driver.
 DUCKDB_STORAGE_VERSION: Final[str] = "v1.5.0"
 
-# = profiles.yml path
-RAW_SCHEMA: Final[str] = "raw_fundamentals"
-
 NO_CSV_HINT: Final[str] = "Download the CSV files from dbt's public demo links."
 
 
@@ -47,6 +44,7 @@ class RawTable:
 
     name: str
     _: KW_ONLY
+    schema: str
     file: str
     columns: dict[str, str]
 
@@ -55,6 +53,7 @@ class RawTable:
 TABLES: Final[tuple[RawTable, ...]] = (
     RawTable(
         "customers",
+        schema="jaffle_shop",
         file="jaffle_shop_customers.csv",
         columns={
             "ID": "BIGINT",
@@ -64,6 +63,7 @@ TABLES: Final[tuple[RawTable, ...]] = (
     ),
     RawTable(
         "orders",
+        schema="jaffle_shop",
         file="jaffle_shop_orders.csv",
         columns={
             "ID": "BIGINT",
@@ -73,12 +73,13 @@ TABLES: Final[tuple[RawTable, ...]] = (
         },
     ),
     RawTable(
-        "payments",
+        "payment",
+        schema="stripe",
         file="stripe_payments.csv",
         columns={
             "ID": "BIGINT",
             "ORDERID": "BIGINT",
-            "PAYMENT_METHOD": "VARCHAR",
+            "PAYMENTMETHOD": "VARCHAR",
             "STATUS": "VARCHAR",
             "AMOUNT": "BIGINT",
             "CREATED": "DATE",
@@ -99,12 +100,13 @@ class TableLoad:
     Parameters
     ----------
     table : str
-        Table name inside `RAW_SCHEMA`.
+        Table name inside `schema`.
     rows : int
         Number of rows loaded.
     """
 
     table: str
+    schema: str
     rows: int
 
 
@@ -301,13 +303,14 @@ def _load_table(con: duckdb.DuckDBPyConnection, t: RawTable, path: Path) -> Tabl
     * The shrink check runs inside the same transaction, so when it fails, load_all
         rolls back and the previous table is left untouched.
     """
+    loaded_at = "_batched_at" if t.name == "payment" else "_etl_loaded_at"
     try:
         con.execute(
             f"""
-                    create or replace table {RAW_SCHEMA}.{t.name} as
+                    create or replace table {t.schema}.{t.name} as
                     select *,
                            $file               as _source_file,
-                           current_timestamp   as _loaded_at
+                           current_timestamp   as {loaded_at}
                     from read_csv($path, header = true, columns = $cols)
                     """,
             {"path": str(path), "cols": t.columns, "file": t.file},
@@ -320,7 +323,7 @@ def _load_table(con: duckdb.DuckDBPyConnection, t: RawTable, path: Path) -> Tabl
             details={"table": t.name, "duckdb_error": str(exc).splitlines()[0]},
         ) from exc
 
-    row = con.execute(f"select count(*) from {RAW_SCHEMA}.{t.name}").fetchone()
+    row = con.execute(f"select count(*) from {t.schema}.{t.name}").fetchone()
     rows = row[0] if row else 0
     if rows == 0:
         raise DataContractError(
@@ -329,9 +332,9 @@ def _load_table(con: duckdb.DuckDBPyConnection, t: RawTable, path: Path) -> Tabl
             details={"table": t.name},
         )
 
-    log.info("table_loaded", schema=RAW_SCHEMA, table=t.name, rows=rows)
+    log.info("table_loaded", schema=t.schema, table=t.name, rows=rows)
 
-    return TableLoad(table=t.name, rows=rows)
+    return TableLoad(table=t.name, schema=t.schema, rows=rows)
 
 
 def load_all(seed_dir: Path, db_path: Path) -> LoadReport:
@@ -370,6 +373,8 @@ def load_all(seed_dir: Path, db_path: Path) -> LoadReport:
     _validate_inputs(seed_dir)
     db_path.parent.mkdir(parents=True, exist_ok=True)
 
+    loads: list[TableLoad] = []
+
     # In DuckDB, statements are auto-committed by default. That means, for example,
     # a standalone create table statement will be committed as soon as the statement
     # finishes executing. To combine multiple statements in a transaction, you must
@@ -377,8 +382,9 @@ def load_all(seed_dir: Path, db_path: Path) -> LoadReport:
     with _connect(db_path) as con:
         con.begin()
         try:
-            con.execute(f"create schema if not exists {RAW_SCHEMA}")
-            loads = [_load_table(con, t, seed_dir / t.file) for t in TABLES]
+            for t in TABLES:
+                con.execute(f"create schema if not exists {t.schema}")
+                loads.append(_load_table(con, t, seed_dir / t.file))
             storage = con.execute(
                 "select tags['storage_version'] from duckdb_databases() "
                 "where database_name = current_database()"
@@ -398,6 +404,7 @@ def load_all(seed_dir: Path, db_path: Path) -> LoadReport:
         "load_committed",
         db=str(db_path),
         tables=len(report.tables),
+        schemas=len({t.schema for t in report.tables}),
         rows=sum(t.rows for t in report.tables),
         storage_version=report.storage_version,
         duration_ms=round(report.duration_s * 1000),
@@ -429,7 +436,7 @@ def render_report(report: LoadReport) -> None:
     )
 
     for t in report.tables:
-        cli.out.print(f"    [green]Loaded[/] table: {t.table}, rows: {t.rows:,}")
+        cli.out.print(f"    [green]Loaded[/] {t.schema}.{t.table}, rows: {t.rows:,}")
 
 
 def _load_and_report(args: LoaderArgs) -> None:
