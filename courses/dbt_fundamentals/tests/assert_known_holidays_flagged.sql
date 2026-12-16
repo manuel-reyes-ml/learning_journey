@@ -3,6 +3,8 @@
 -- Snowflake really installed, because its Anaconda channel can lag behind PyPI.
 -- Only rows for the active calendar are compared. Returns the wrong rows (0 = pass).
 
+{{ config(enabled=target.type == 'snowflake') }}
+
 with flagged as (
     select * from {{ ref('int_dates__flag_holidays') }}
 ),
