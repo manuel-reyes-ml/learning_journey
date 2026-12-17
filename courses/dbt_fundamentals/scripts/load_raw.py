@@ -236,7 +236,14 @@ def _download(client: httpx.Client, t: RawTable, dest: Path) -> int:
     digest, size = hashlib.sha256(), 0
 
     try:
+        # client.stream("GET", url) reads the reply in pieces with
+        # iter_bytes() instead of loading it all into memory.
         with client.stream("GET", t.url) as response:
+            # raise_for_status() raises HTTPStatusError when the server answers
+            # with an error (4xx/5xx). When there's no proper answer at all
+            # (a timeout, a dropped connection, a DNS failure), httpx raises
+            # TransportError. Both belong to HTTPError, which is what
+            # fetch_all catches.
             response.raise_for_status()
             with part.open("wb") as f:
                 for chunk in response.iter_bytes():
@@ -283,6 +290,8 @@ def _fetch_error(t: RawTable, exc: httpx.HTTPError) -> AppError:
 
 def _http_client() -> httpx.Client:
     """Build the one client the fetch step shares (timeouts, User-Agent, no own retries)."""
+    # httpx.Client holds your settings (timeouts, headers) and reuses one connection
+    # for all three files. Using it with 'with' closes the connection at the end.
     return httpx.Client(timeout=HTTP_TIMEOUT, headers={"User-Agent": USER_AGENT})
 
 
