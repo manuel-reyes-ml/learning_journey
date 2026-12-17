@@ -220,6 +220,8 @@ def _sha256(path: Path) -> str:
         return hashlib.file_digest(f, "sha256").hexdigest()
 
 
+# A fingerprint mismatch or a 404 makes _is_transient say no, so stamina passes the error
+# on immediately with no retries.
 def _is_transient(exc: BaseException) -> bool:
     """Return True if a failed download is worth retrying (stamina's `on` hook)."""
     if isinstance(exc, httpx.HTTPStatusError):
@@ -227,6 +229,15 @@ def _is_transient(exc: BaseException) -> bool:
     return isinstance(exc, httpx.TransportError)  # timeouts, resets, DNS
 
 
+# When _download raises an error and _is_transient says yes, stamina waits and calls _download
+# again, up to 4 attempts within 60 seconds in total. Each wait is longer than the last, with
+# some randomness added, and the retries stop at whichever limit comes first, number of attempts
+# or total time. In the installed version the wait starts at 0.1 s, doubles each time up to 5 s,
+# and adds up to 1 s of randomness. The randomness stops many programs from all retrying at
+# the same moment. If all retries fail, the last exception is let through.
+#
+# stamina logs each retry to structlog and to standard logging automatically, so with -v you'll
+# see a stamina.retry_scheduled event in your existing log format.
 @stamina.retry(on=_is_transient, attempts=4, timeout=60.0)
 def _download(client: httpx.Client, t: RawTable, dest: Path) -> int:
     """Download one file to `<file>.part`, verify its SHA-256, then rename it into place."""
