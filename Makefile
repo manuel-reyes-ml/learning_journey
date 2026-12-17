@@ -173,6 +173,7 @@ market-build:			## dbt build from the project folder (the same folder the extens
 # `dbt run` builds models only, never snapshots. A model that reads a snapshot fails
 # on a new DB ("table does not exist"), so the empty snapshot table is created first.
 market-bootstrap:		## Create every snapshot and model with zero rows (dbt snapshot/run --empty)
+	cd $(MARKET_DBT) && $(UVRUN) dbt seed --empty --profiles-dir .
 	cd $(MARKET_DBT) && $(UVRUN) dbt snapshot --empty --profiles-dir .
 	cd $(MARKET_DBT) && $(UVRUN) dbt run --empty --profiles-dir .
 
