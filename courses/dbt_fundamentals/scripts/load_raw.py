@@ -8,12 +8,16 @@ try:
     import argparse
     import csv
     import functools
+    import hashlib
+    import os
     import time
     from dataclasses import KW_ONLY, dataclass
     from pathlib import Path
     from typing import Final, NoReturn
 
     import duckdb
+    import httpx
+    import stamina
     from rich.text import Text
 
     # Without a src setting, Ruff only looks in ./ and ./src at the repo root. Your package is
@@ -21,7 +25,13 @@ try:
     # learning_journey like any outside library and wants it in the same group as duckdb and
     # rich, sorted alphabetically. That's why it flags the whole block.
     from learning_journey import cli
-    from learning_journey.errors import DataContractError, InputNotFoundError, ResourceBusyError
+    from learning_journey.errors import (
+        AppError,
+        DataContractError,
+        InputNotFoundError,
+        ResourceBusyError,
+        SourceUnavailableError,
+    )
     from learning_journey.logging_setup import get_logger
     from learning_journey.paths import FUND_DB, RAW_DATA_FUND_DIR
 except ImportError as e:
@@ -35,7 +45,19 @@ COMMAND: Final[str] = "load_dbt_fundamentals_duckdb"
 # dbt 2.0.11 (reads storage 64-68 = DuckDB ≤ 1.5.x). Remove when dbt ships a 2.0 driver.
 DUCKDB_STORAGE_VERSION: Final[str] = "v1.5.0"
 
-NO_CSV_HINT: Final[str] = "Download the CSV files from dbt's public demo links."
+NO_CSV_HINT: Final[str] = "Rerun without --offline to download the CSV files."
+
+# dbt's public demo bucket, over plain HTTPS: anonymous reads, no AWS credentials.
+BASE_URL: Final[str] = "https://dbt-tutorial-public.s3.amazonaws.com"
+
+# Fail fast when the server is unreachable (connect), but give a slow transfer
+# room between chunks (read). httpx's default is 5 s for every phase.
+HTTP_TIMEOUT: Final[httpx.Timeout] = httpx.Timeout(30.0, connect=5.0)
+
+# Statuses that mean "try again later". Every other 4xx is permanent.
+TRANSIENT_STATUS: Final[frozenset[int]] = frozenset({408, 429, 500, 502, 503, 504})
+
+USER_AGENT: Final[str] = f"learning-journey/{COMMAND}"
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,17 +68,27 @@ class RawTable:
     _: KW_ONLY
     schema: str
     file: str
+    sha256: str
     columns: dict[str, str]
+
+    @property
+    def url(self) -> str:
+        """Return the file's download URL: `BASE_URL` plus the file name."""
+        return f"{BASE_URL}/{self.file}"
 
 
 # Explicit column types are a data contract at the point where data enters the warehouse.
 # Same query works from dbt models. DuckDB keeps your capitalization but ignores it
 # when matching names in a SQL query.
+#
+# sha256 values come from real downloaded files CSV files using ->
+# 'shasum -a 256 courses/dbt_fundamentals/data/raw/*.csv'
 TABLES: Final[tuple[RawTable, ...]] = (
     RawTable(
         "customers",
         schema="jaffle_shop",
         file="jaffle_shop_customers.csv",
+        sha256="58093fe9d1e6c330caa5080146be61cb3fc99b6fb5a6828e5a31ae5d4cb23ed3",
         columns={
             "ID": "BIGINT",
             "FIRST_NAME": "VARCHAR",
@@ -67,6 +99,7 @@ TABLES: Final[tuple[RawTable, ...]] = (
         "orders",
         schema="jaffle_shop",
         file="jaffle_shop_orders.csv",
+        sha256="2b3cd1fa0811abb24061ece535f621efad301bf92f1824e623565cdf2bb95bf6",
         columns={
             "ID": "BIGINT",
             "USER_ID": "BIGINT",
@@ -78,6 +111,7 @@ TABLES: Final[tuple[RawTable, ...]] = (
         "payment",
         schema="stripe",
         file="stripe_payments.csv",
+        sha256="6a7e98a1cfd09c9ac49a63affe88d5ce3ab4d9c54ef16c5a90b2a35f7b2504b2",
         columns={
             "ID": "BIGINT",
             "ORDERID": "BIGINT",
@@ -88,6 +122,15 @@ TABLES: Final[tuple[RawTable, ...]] = (
         },
     ),
 )
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class FileFetch:
+    """Record what the fetch step did for one file (downloaded, or cached copy reused)."""
+
+    file: str
+    downloaded: bool
+    size_bytes: int
 
 
 # The four dataclasses (RawTable, TableLoad, …) have only per-instance
@@ -160,6 +203,136 @@ class LoaderArgs:
     verbose: int
     log_file: Path | None
     traceback: bool
+    refresh: bool
+    offline: bool
+
+
+def _sha256(path: Path) -> str:
+    """Return the file's SHA-256 as 64 hex characters (what `shasum -a 256` prints)."""
+    # Pyright looks at your open() arguments to decide what kind of file object
+    # you get back. Plain "rb" gives a binary reader, which file_digest accepts.
+    # Python refuses newline or encoding on a file opened in binary mode, with
+    # a ValueError. The type checker caught that before it happened.
+    with path.open("rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
+
+def _is_transient(exc: BaseException) -> bool:
+    """Return True if a failed download is worth retrying (stamina's `on` hook)."""
+    if isinstance(exc, httpx.HTTPStatusError):
+        return exc.response.status_code in TRANSIENT_STATUS
+    return isinstance(exc, httpx.TransportError)  # timeouts, resets, DNS
+
+
+@stamina.retry(on=_is_transient, attempts=4, timeout=60.0)
+def _download(client: httpx.Client, t: RawTable, dest: Path) -> int:
+    """Download one file to `<file>.part`, verify its SHA-256, then rename it into place."""
+    part = dest.with_name(f"{dest.name}.part")
+    digest, size = hashlib.sha256(), 0
+
+    try:
+        with client.stream("GET", t.url) as response:
+            response.raise_for_status()
+            with part.open("wb") as f:
+                for chunk in response.iter_bytes():
+                    f.write(chunk)
+                    digest.update(chunk)
+                    size += len(chunk)
+                f.flush()
+                os.fsync(f.fileno())
+
+        found = digest.hexdigest()
+        if found != t.sha256:
+            rejected = part.replace(dest.with_name(f"{dest.name}.rejected"))
+            raise DataContractError(
+                f"{t.file} does not match its pinned SHA-256",
+                hint="Compare the .rejected file with the cached copy. If the change "
+                "is expected, update sha256 in TABLES.",
+                details={"url": t.url, "expected": t.sha256, "found": found, "kept": str(rejected)},
+            )
+        part.replace(dest)
+    finally:
+        part.unlink(missing_ok=True)
+
+    return size
+
+
+def _fetch_error(t: RawTable, exc: httpx.HTTPError) -> AppError:
+    """Turn the last download failure into an expected error the user can act on."""
+    if isinstance(exc, httpx.HTTPStatusError) and not _is_transient(exc):
+        status = exc.response.status_code
+        return InputNotFoundError(
+            f"{t.file} is not available at its source URL (HTTP {status})",
+            hint="Check BASE_URL and the file name in TABLES. "
+            "S3 answers 403 for a file that does not exist.",
+            details={"url": t.url, "status": status},
+        )
+    return SourceUnavailableError(
+        f"Could not download {t.file}, even after retrying",
+        hint="Check you connection and rerun, or use --offline with the cached files.",
+        details={"url": t.url, "error": type(exc).__name__},
+    )
+
+
+def _http_client() -> httpx.Client:
+    """Build the one client the fetch step shares (timeouts, User-Agent, no own retries)."""
+    return httpx.Client(timeout=HTTP_TIMEOUT, headers={"User-Agent": USER_AGENT})
+
+
+def fetch_all(
+    data_dir: Path,
+    client: httpx.Client,
+    *,
+    refresh: bool = False,
+    offline: bool = False,
+) -> tuple[FileFetch, ...]:
+    """Make sure every file in `TABLES` is in `data_dir` and matches its pinned SHA-256."""
+    if refresh and offline:
+        raise ValueError("refresh and offline cannot both be True")
+
+    fetches: list[FileFetch] = []
+    for t in TABLES:
+        dest = data_dir / t.file
+        cached = _sha256(dest) if dest.is_file() and not refresh else None
+
+        if cached == t.sha256:
+            log.debug("file_cached", file=t.file)
+            fetches.append(FileFetch(file=t.file, downloaded=False, size_bytes=dest.stat().st_size))
+            continue
+
+        if offline:
+            if cached is None:
+                raise InputNotFoundError(
+                    f"CSV file not found: {t.file}",
+                    hint=NO_CSV_HINT,
+                    details={"path": str(dest)},
+                )
+            raise DataContractError(
+                f"{t.file} does not match its pinned SHA-256",
+                hint="Rerun without --offline to download a fresh copy.",
+                details={"path": str(dest), "expected": t.sha256, "found": cached},
+            )
+
+        if cached is not None:
+            log.warning("file_replaced", file=t.file, reason="sha256 mismatch")
+
+        data_dir.mkdir(parents=True, exist_ok=True)
+        started = time.perf_counter()
+        try:
+            size = _download(client, t, dest)
+        except httpx.HTTPError as exc:
+            raise _fetch_error(t, exc) from exc
+
+        log.info(
+            "file_downloaded",
+            file=t.file,
+            bytes=size,
+            sha256=t.sha256[:12],
+            duration_ms=round((time.perf_counter() - started) * 1000),
+        )
+        fetches.append(FileFetch(file=t.file, downloaded=True, size_bytes=size))
+
+    return tuple(fetches)
 
 
 def _check_header(path: Path, expected: list[str]) -> None:
@@ -415,7 +588,7 @@ def load_all(seed_dir: Path, db_path: Path) -> LoadReport:
     return report
 
 
-def render_report(report: LoadReport) -> None:
+def render_report(report: LoadReport, fetches: tuple[FileFetch, ...]) -> None:
     """Print the one-line, green success summary to stdout.
 
     Per-table detail is the ``table_loaded`` log event (shown with ``-v``), not
@@ -428,17 +601,29 @@ def render_report(report: LoadReport) -> None:
     """
     cli.out.print(
         Text.assemble(
+            ("[succeeded] ", "bold green"),
             (
-                f"[succeeded] Loaded {len(report.tables)} "
+                f"Loaded {len(report.tables)} "
                 f"tables into {report.db_path.name} "
                 f"in {report.duration_s:.2f}s (storage {report.storage_version})",
-                "bold green",
+                "green",
             ),
-        )
+        ),
     )
 
     for t in report.tables:
-        cli.out.print(f"    [green]Loaded[/] {t.schema}.{t.table}, rows: {t.rows:,}")
+        cli.out.print(
+            f"    [bold green]Loaded[/]  {t.schema}.{t.table}, rows: {t.rows:,}", soft_wrap=True
+        )
+
+    downloaded = sum(f.downloaded for f in fetches)
+    cli.out.print(
+        Text(
+            f"({downloaded} downloaded), {len(fetches) - downloaded} cached",
+            style="bold cyan",
+        ),
+        soft_wrap=True,
+    )
 
 
 def _load_and_report(args: LoaderArgs) -> None:
@@ -449,7 +634,10 @@ def _load_and_report(args: LoaderArgs) -> None:
     args : LoaderArgs
         The parsed CLI arguments.
     """
-    render_report(load_all(args.data_dir.resolve(), args.db.resolve()))
+    data_dir = args.data_dir.resolve()
+    with _http_client() as client:
+        fetches = fetch_all(data_dir, client, refresh=args.refresh, offline=args.offline)
+    render_report(load_all(data_dir, args.db.resolve()), fetches)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -477,6 +665,20 @@ def build_parser() -> argparse.ArgumentParser:
         default=FUND_DB,
         help="DuckDB database file to create or update. Default: %(default)s",
     )
+
+    download = parser.add_argument_group("download")
+    mode = download.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--refresh",
+        action="store_true",
+        help="Download every file again, even if the cached copy matches its SHA-256.",
+    )
+    mode.add_argument(
+        "--offline",
+        action="store_true",
+        help="Never use the network; fail if a file is missing or does not match its SHA-256.",
+    )
+
     cli.add_observability_args(parser)
 
     return parser
@@ -509,6 +711,8 @@ def main(argv: list[str] | None = None) -> int:
         verbose=ns.verbose,
         log_file=ns.log_file,
         traceback=ns.traceback,
+        refresh=ns.refresh,
+        offline=ns.offline,
     )
 
     # partial(func, *args, **kwargs) returns a new function with some arguments
