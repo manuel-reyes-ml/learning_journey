@@ -207,13 +207,16 @@ class LoaderArgs:
     offline: bool
 
 
+# Pyright looks at your open() arguments to decide what kind of file object
+# you get back. Plain "rb" gives a binary reader, which file_digest accepts.
+# Python refuses newline or encoding on a file opened in binary mode, with
+# a ValueError. The type checker caught that before it happened.
 def _sha256(path: Path) -> str:
     """Return the file's SHA-256 as 64 hex characters (what `shasum -a 256` prints)."""
-    # Pyright looks at your open() arguments to decide what kind of file object
-    # you get back. Plain "rb" gives a binary reader, which file_digest accepts.
-    # Python refuses newline or encoding on a file opened in binary mode, with
-    # a ValueError. The type checker caught that before it happened.
     with path.open("rb") as f:
+        # SHA-256 turns any bytes into a 64-character fingerprint. The same bytes always give
+        # the same fingerprint; change one byte and the fingerprint is completely different.
+        # file_digest does that reading loop for you, for a file that's already on disk.
         return hashlib.file_digest(f, "sha256").hexdigest()
 
 
@@ -228,6 +231,8 @@ def _is_transient(exc: BaseException) -> bool:
 def _download(client: httpx.Client, t: RawTable, dest: Path) -> int:
     """Download one file to `<file>.part`, verify its SHA-256, then rename it into place."""
     part = dest.with_name(f"{dest.name}.part")
+
+    # hashlib.sha256() starts an empty fingerprint.
     digest, size = hashlib.sha256(), 0
 
     try:
@@ -236,6 +241,8 @@ def _download(client: httpx.Client, t: RawTable, dest: Path) -> int:
             with part.open("wb") as f:
                 for chunk in response.iter_bytes():
                     f.write(chunk)
+                    # .update(chunk) feeds it the file piece by piece, with
+                    # the same result as feeding the whole file at once.
                     digest.update(chunk)
                     size += len(chunk)
                 f.flush()
