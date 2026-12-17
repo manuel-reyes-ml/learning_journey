@@ -32,7 +32,7 @@ dependencies = [
     "anthropic>=1.5.0,<2.0.0",
     "duckdb>=2.0.0,<3.0.0",
     "holidays==0.107",
-    "httpx>=0.28.1,<0.29.0",
+    "httpx2>=2.16.0,<3.0.0",
     "pandas>=3.1.0,<4.0.0",
     "pandas-market-calendars>=5.7.2,<6.0.0",
     "polars>=2.2.0,<3.0.0",
