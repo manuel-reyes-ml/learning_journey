@@ -256,15 +256,18 @@ def _download(client: httpx.Client, t: RawTable, dest: Path) -> int:
             # TransportError. Both belong to HTTPError, which is what
             # fetch_all catches.
             response.raise_for_status()
-            with part.open("wb") as f:
+            with part.open("wb") as f:  # the OS gives f a descriptor, e.g. 7
                 for chunk in response.iter_bytes():
-                    f.write(chunk)
+                    f.write(chunk)  # ① into Python's buffer, memory inside your program
                     # .update(chunk) feeds it the file piece by piece, with
                     # the same result as feeding the whole file at once.
                     digest.update(chunk)
                     size += len(chunk)
-                f.flush()
-                os.fsync(f.fileno())
+                # fsync can only write what the operating system already has. Without flush(),
+                # the last chunk may still be sitting in Python's buffer, and fsync would
+                # save an incomplete file.
+                f.flush()  # ② Python's buffer → OS cache, memory the operating system manages
+                os.fsync(f.fileno())  # ③ OS cache for descriptor → drive, survives crash/power cut
 
         found = digest.hexdigest()
         if found != t.sha256:
@@ -275,11 +278,20 @@ def _download(client: httpx.Client, t: RawTable, dest: Path) -> int:
                 "is expected, update sha256 in TABLES.",
                 details={"url": t.url, "expected": t.sha256, "found": found, "kept": str(rejected)},
             )
-        part.replace(dest)
+        part.replace(dest)  # rename only once the bytes are on the drive
     finally:
         part.unlink(missing_ok=True)
 
     return size
+
+
+# - When a program opens a file, the operating system hands back a small number to identify it.
+#   These numbers are called file descriptors. 0, 1 and 2 are usually input, output and error
+#   output, and each file you open after that gets 3, 4, 5 and so on.
+# - A Python file object f is a convenient wrapper around that number, and fileno() returns the
+#   number inside it. Try print(f.fileno()) inside the with block; you'll see something like 7.
+# - os functions pass your request straight to the operating system, which only understands those
+#   numbers, not Python objects. That's why it's os.fsync(f.fileno()).
 
 
 def _fetch_error(t: RawTable, exc: httpx.HTTPError) -> AppError:
