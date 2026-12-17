@@ -208,6 +208,11 @@ class LoaderArgs:
     durable: bool
 
 
+# The gap it closes: Apple's documentation explains that fsync() gets your data to the drive,
+# but the drive may wait a long time before physically saving it. F_FULLFSYNC asks the drive
+# to save everything it's holding. YES, for daya you can't recreate.
+# Why it's slower: it empties the drive's entire queue, not just your file. So it waits on
+# every program's pending writes, not only yours.
 def _sync_file(fd: int, *, durable: bool) -> str:
     """Push a file's bytes from the OS cache to the drive, and wait until done.
 
@@ -219,14 +224,21 @@ def _sync_file(fd: int, *, durable: bool) -> str:
         import fcntl  # Unix-only module, so imported inside the macOS branch
 
         try:
+            # "fcntl" is short for "file control". You give it the same descriptor
+            # number from f.fileno() plus a command number, and F_FULLFSYNC is one
+            # of those commands.
             fcntl.fcntl(fd, fcntl.F_FULLFSYNC)
             return "F_FULLFSYNC"
         except OSError as exc:
+            # The fallback: some file systems and external drives refuse the
+            # command and raise OSError.
             log.warning("full_fsync_unsupported", errno=exc.errno, fallback="fsync")
     os.fsync(fd)
     return "fsync"
 
 
+# The folder sync: a folder is a small file that lists names, and a rename changes that list.
+# The change sits in the cache like any other write, so the folder needs its own sync.
 def _sync_dir(path: Path, *, durable: bool) -> None:
     """Make a rename inside `path` survive a crash by syncing the folder itself."""
     if sys.platform == "win32":
