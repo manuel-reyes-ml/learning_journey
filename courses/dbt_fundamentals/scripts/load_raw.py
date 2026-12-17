@@ -16,7 +16,7 @@ try:
     from typing import Final, NoReturn
 
     import duckdb
-    import httpx
+    import httpx2
     import stamina
     from rich.text import Text
 
@@ -52,7 +52,7 @@ BASE_URL: Final[str] = "https://dbt-tutorial-public.s3.amazonaws.com"
 
 # Fail fast when the server is unreachable (connect), but give a slow transfer
 # room between chunks (read). httpx's default is 5 s for every phase.
-HTTP_TIMEOUT: Final[httpx.Timeout] = httpx.Timeout(30.0, connect=5.0)
+HTTP_TIMEOUT: Final[httpx2.Timeout] = httpx2.Timeout(30.0, connect=5.0)
 
 # Statuses that mean "try again later". Every other 4xx is permanent.
 TRANSIENT_STATUS: Final[frozenset[int]] = frozenset({408, 429, 500, 502, 503, 504})
@@ -267,9 +267,9 @@ def _sha256(path: Path) -> str:
 # on immediately with no retries.
 def _is_transient(exc: BaseException) -> bool:
     """Return True if a failed download is worth retrying (stamina's `on` hook)."""
-    if isinstance(exc, httpx.HTTPStatusError):
+    if isinstance(exc, httpx2.HTTPStatusError):
         return exc.response.status_code in TRANSIENT_STATUS
-    return isinstance(exc, httpx.TransportError)  # timeouts, resets, DNS
+    return isinstance(exc, httpx2.TransportError)  # timeouts, resets, DNS
 
 
 # When _download raises an error and _is_transient says yes, stamina waits and calls _download
@@ -282,7 +282,7 @@ def _is_transient(exc: BaseException) -> bool:
 # stamina logs each retry to structlog and to standard logging automatically, so with -v you'll
 # see a stamina.retry_scheduled event in your existing log format.
 @stamina.retry(on=_is_transient, attempts=4, timeout=60.0)
-def _download(client: httpx.Client, t: RawTable, dest: Path, *, durable: bool = False) -> int:
+def _download(client: httpx2.Client, t: RawTable, dest: Path, *, durable: bool = False) -> int:
     """Download one file to `<file>.part`, verify its SHA-256, then rename it into place."""
     part = dest.with_name(f"{dest.name}.part")
 
@@ -295,7 +295,7 @@ def _download(client: httpx.Client, t: RawTable, dest: Path, *, durable: bool = 
         with client.stream("GET", t.url) as response:
             # raise_for_status() raises HTTPStatusError when the server answers
             # with an error (4xx/5xx). When there's no proper answer at all
-            # (a timeout, a dropped connection, a DNS failure), httpx raises
+            # (a timeout, a dropped connection, a DNS failure), httpx2 raises
             # TransportError. Both belong to HTTPError, which is what
             # fetch_all catches.
             response.raise_for_status()
@@ -346,9 +346,9 @@ def _download(client: httpx.Client, t: RawTable, dest: Path, *, durable: bool = 
 #   numbers, not Python objects. That's why it's os.fsync(f.fileno()).
 
 
-def _fetch_error(t: RawTable, exc: httpx.HTTPError) -> AppError:
+def _fetch_error(t: RawTable, exc: httpx2.HTTPError) -> AppError:
     """Turn the last download failure into an expected error the user can act on."""
-    if isinstance(exc, httpx.HTTPStatusError) and not _is_transient(exc):
+    if isinstance(exc, httpx2.HTTPStatusError) and not _is_transient(exc):
         status = exc.response.status_code
         return InputNotFoundError(
             f"{t.file} is not available at its source URL (HTTP {status})",
@@ -363,16 +363,16 @@ def _fetch_error(t: RawTable, exc: httpx.HTTPError) -> AppError:
     )
 
 
-def _http_client() -> httpx.Client:
+def _http_client() -> httpx2.Client:
     """Build the one client the fetch step shares (timeouts, User-Agent, no own retries)."""
     # httpx.Client holds your settings (timeouts, headers) and reuses one connection
     # for all three files. Using it with 'with' closes the connection at the end.
-    return httpx.Client(timeout=HTTP_TIMEOUT, headers={"User-Agent": USER_AGENT})
+    return httpx2.Client(timeout=HTTP_TIMEOUT, headers={"User-Agent": USER_AGENT})
 
 
 def fetch_all(
     data_dir: Path,
-    client: httpx.Client,
+    client: httpx2.Client,
     *,
     refresh: bool = False,
     offline: bool = False,
@@ -412,7 +412,7 @@ def fetch_all(
         started = time.perf_counter()
         try:
             size = _download(client, t, dest, durable=durable)
-        except httpx.HTTPError as exc:
+        except httpx2.HTTPError as exc:
             raise _fetch_error(t, exc) from exc
 
         log.info(
