@@ -32,6 +32,7 @@ __all__ = [
     "ExitCode",
     "InputNotFoundError",
     "ResourceBusyError",
+    "SourceUnavailableError",
 ]
 
 
@@ -264,3 +265,13 @@ class ConfigError(AppError):
 
     code: ClassVar[str] = "invalid-config"
     exit_code: ClassVar[ExitCode] = ExitCode.CONFIG
+
+
+class SourceUnavailableError(AppError):
+    """Raise when a remote source still cannot be reached after every retry.
+
+    Exits with `ExitCode.TEMP_FAIL`, which tells the caller a retry may succeed.
+    """
+
+    code: ClassVar[str] = "source-unavailable"
+    exit_code: ClassVar[ExitCode] = ExitCode.TEMP_FAIL
