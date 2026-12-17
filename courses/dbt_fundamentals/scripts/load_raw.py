@@ -205,6 +205,37 @@ class LoaderArgs:
     traceback: bool
     refresh: bool
     offline: bool
+    durable: bool
+
+
+def _sync_file(fd: int, *, durable: bool) -> str:
+    """Push a file's bytes from the OS cache to the drive, and wait until done.
+
+    Returns the method that ran ("F_FULLFSYNC" or "fsync") for the log.
+    Call f.flush() before this, so Python's own buffer has reached the OS.
+    """
+    # ③ OS cache for descriptor → drive, survives crash/power cut
+    if durable and sys.platform == "darwin":
+        import fcntl  # Unix-only module, so imported inside the macOS branch
+
+        try:
+            fcntl.fcntl(fd, fcntl.F_FULLFSYNC)
+            return "F_FULLFSYNC"
+        except OSError as exc:
+            log.warning("full_fsync_unsupported", errno=exc.errno, fallback="fsync")
+    os.fsync(fd)
+    return "fsync"
+
+
+def _sync_dir(path: Path, *, durable: bool) -> None:
+    """Make a rename inside `path` survive a crash by syncing the folder itself."""
+    if sys.platform == "win32":
+        return  # Windows cannot open a folder this way
+    fd = os.open(path, os.O_RDONLY)
+    try:
+        _sync_file(fd, durable=durable)
+    finally:
+        os.close(fd)
 
 
 # Pyright looks at your open() arguments to decide what kind of file object
@@ -239,7 +270,7 @@ def _is_transient(exc: BaseException) -> bool:
 # stamina logs each retry to structlog and to standard logging automatically, so with -v you'll
 # see a stamina.retry_scheduled event in your existing log format.
 @stamina.retry(on=_is_transient, attempts=4, timeout=60.0)
-def _download(client: httpx.Client, t: RawTable, dest: Path) -> int:
+def _download(client: httpx.Client, t: RawTable, dest: Path, *, durable: bool = False) -> int:
     """Download one file to `<file>.part`, verify its SHA-256, then rename it into place."""
     part = dest.with_name(f"{dest.name}.part")
 
@@ -267,7 +298,14 @@ def _download(client: httpx.Client, t: RawTable, dest: Path) -> int:
                 # the last chunk may still be sitting in Python's buffer, and fsync would
                 # save an incomplete file.
                 f.flush()  # ② Python's buffer → OS cache, memory the operating system manages
-                os.fsync(f.fileno())  # ③ OS cache for descriptor → drive, survives crash/power cut
+                synced = time.perf_counter()
+                method = _sync_file(f.fileno(), durable=durable)  # replaces os.fsync(f.fileno())
+                log.info(
+                    "file_synced",
+                    file=t.file,
+                    method=method,
+                    sync_ms=round((time.perf_counter() - synced) * 1000, 2),
+                )
 
         found = digest.hexdigest()
         if found != t.sha256:
@@ -279,6 +317,8 @@ def _download(client: httpx.Client, t: RawTable, dest: Path) -> int:
                 details={"url": t.url, "expected": t.sha256, "found": found, "kept": str(rejected)},
             )
         part.replace(dest)  # rename only once the bytes are on the drive
+        if durable:
+            _sync_dir(dest.parent, durable=durable)  # make the rename itself durable
     finally:
         part.unlink(missing_ok=True)
 
@@ -324,6 +364,7 @@ def fetch_all(
     *,
     refresh: bool = False,
     offline: bool = False,
+    durable: bool = False,
 ) -> tuple[FileFetch, ...]:
     """Make sure every file in `TABLES` is in `data_dir` and matches its pinned SHA-256."""
     if refresh and offline:
@@ -358,7 +399,7 @@ def fetch_all(
         data_dir.mkdir(parents=True, exist_ok=True)
         started = time.perf_counter()
         try:
-            size = _download(client, t, dest)
+            size = _download(client, t, dest, durable=durable)
         except httpx.HTTPError as exc:
             raise _fetch_error(t, exc) from exc
 
@@ -675,7 +716,9 @@ def _load_and_report(args: LoaderArgs) -> None:
     """
     data_dir = args.data_dir.resolve()
     with _http_client() as client:
-        fetches = fetch_all(data_dir, client, refresh=args.refresh, offline=args.offline)
+        fetches = fetch_all(
+            data_dir, client, refresh=args.refresh, offline=args.offline, durable=args.durable
+        )
     render_report(load_all(data_dir, args.db.resolve()), fetches)
 
 
@@ -717,6 +760,11 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Never use the network; fail if a file is missing or does not match its SHA-256.",
     )
+    download.add_argument(
+        "--durable",
+        action="store_true",
+        help="Sync downloads with the strongest method (F_FULLFSYNC on macOS). Slower.",
+    )
 
     cli.add_observability_args(parser)
 
@@ -752,6 +800,7 @@ def main(argv: list[str] | None = None) -> int:
         traceback=ns.traceback,
         refresh=ns.refresh,
         offline=ns.offline,
+        durable=ns.durable,
     )
 
     # partial(func, *args, **kwargs) returns a new function with some arguments
