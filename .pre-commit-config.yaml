@@ -143,7 +143,9 @@ repos:
   #
   # Two speeds, the same split the rest of this file uses: fast static checks at
   # commit time, tests at push time.
-  #   dbt-check       pre-commit  dbt parse + dbt lint. No warehouse; seconds.
+  #   dbt-check       pre-commit  dbt parse + dbt fmt + dbt lint. No warehouse; seconds.
+  #                               dbt fmt rewrites files, so the commit stops: re-stage,
+  #                               commit again. CI runs the same target with --check.
   #   dbt-unit-tests  pre-push    dbt unit tests against your built dev DuckDB.
   # Data tests are deliberately NOT a hook. They test data, not logic, so they
   # need a full build: they run in CI's dbt job (`make market`) and in every
