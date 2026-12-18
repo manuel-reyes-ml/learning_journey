@@ -170,8 +170,9 @@ market-build:			## dbt build from the project folder (the same folder the extens
 # Added an incremental model with unit tests to an existing DB? Run
 # `make market-bootstrap` once, then `make market-build`.
 #
-# `dbt run` builds models only, never snapshots. A model that reads a snapshot fails
+# `dbt run` builds models only, never snapshots or seeds. A model that reads a snapshot fails
 # on a new DB ("table does not exist"), so the empty snapshot table is created first.
+# dbt build does seeds, models, snapshots and tests in dependency order (DAG).
 market-bootstrap:		## Create every snapshot and model with zero rows (dbt snapshot/run --empty)
 	cd $(MARKET_DBT) && $(UVRUN) dbt seed --empty --profiles-dir .
 	cd $(MARKET_DBT) && $(UVRUN) dbt snapshot --empty --profiles-dir .
