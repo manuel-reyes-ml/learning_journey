@@ -205,8 +205,8 @@ market-snapshot-scenario:
 	cd $(MARKET_DBT) && $(UVRUN) dbt build --profiles-dir . --vars '{snapshot_scenario: true}'
 
 
-dbt-check:				## dbt parse + dbt lint for market_rehearsal (no warehouse needed)
-	cd $(MARKET_DBT) && $(UVRUN) dbt parse && $(UVRUN) dbt lint
+dbt-check:				## dbt parse + dbt fmt + dbt lint for market_rehearsal (no warehouse needed)
+	cd $(MARKET_DBT) && $(UVRUN) dbt parse && $(UVRUN) dbt fmt && $(UVRUN) dbt lint
 
 # What the pre-push hook runs. Unit tests read the tested model's parents (and an
 # incremental model's own table) from the warehouse, so they need a built dev DB.
