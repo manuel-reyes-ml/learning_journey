@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import hashlib
 import importlib.util
 import sys
@@ -160,3 +161,69 @@ def test_cli_rejects_both_flags() -> None:
 
 
 # --- durable sync ----------------------------------------------------------
+
+
+class FakeFcntl(ModuleType):
+    """Stand-in for macOS's fcntl module: records calls, can raise like a drive that refuses."""
+
+    F_FULLFSYNC: Final[int] = 51
+
+    def __init__(self, error: OSError | None = None) -> None:
+        super().__init__("fcntl")
+        self.calls: list[tuple[int, int]] = []
+        self.error = error
+
+    def fcntl(self, fd: int, cmd: int) -> int:
+        self.calls.append((fd, cmd))
+        if self.error is not None:
+            raise self.error
+        return 0
+
+
+def _pretend_macos(monkeypatch: pytest.MonkeyPatch, fake: FakeFcntl) -> list[int]:
+    """Make the loader think it runs on macOS; return the list of plain fsync calls."""
+    fsyncs: list[int] = []
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setitem(sys.modules, "fcntl", fake)
+    monkeypatch.setattr(loader.os, "fsync", fsyncs.append)
+    return fsyncs
+
+
+def test_durable_on_macos_uses_full_fsync(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = FakeFcntl()
+    fsyncs = _pretend_macos(monkeypatch, fake)
+    assert loader._sync_file(7, durable=True) == "F_FULLFSYNC"
+    assert fake.calls == [(7, FakeFcntl.F_FULLFSYNC)]
+    assert fsyncs == []
+
+
+def test_full_fsync_unsupported_falls_back_to_fsync(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = FakeFcntl(error=OSError(errno.ENOTSUP, "not supported"))
+    fsyncs = _pretend_macos(monkeypatch, fake)
+    assert loader._sync_file(7, durable=True) == "fsync"
+    assert fsyncs == [7]
+
+
+def test_not_durable_never_touches_fcntl(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = FakeFcntl()
+    fsyncs = _pretend_macos(monkeypatch, fake)
+    assert loader._sync_file(7, durable=False) == "fsync"
+    assert fake.calls == []
+    assert fsyncs == [7]
+
+
+def test_durable_download_syncs_file_and_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    synced: list[bool] = []
+    real_sync = loader._sync_file
+
+    def spy(fd: int, *, durable: bool) -> str:
+        synced.append(durable)
+        return real_sync(fd, durable=durable)
+
+    monkeypatch.setattr(loader, "_sync_file", spy)
+    handler, _ = respond(httpx2.Response(200, content=CSV))
+    loader.fetch_all(tmp_path, client_for(handler), durable=True)
+    assert synced == [True, True]  # the file, then its folder
+    assert (tmp_path / "customers.csv").read_bytes() == CSV
