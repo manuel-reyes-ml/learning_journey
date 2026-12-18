@@ -9,6 +9,20 @@ dialect = duckdb
 # Same limit as ruff's line-length in the root pyproject.toml.
 max_line_length = 100
 
+[sqlfluff:layout:type:comma]
+# Trailing commas, as in dbt's style guide. Already SQLFluff's default; written
+# down so the choice is visible. Layout rule (LT04): `dbt fmt` fixes it.
+line_position = trailing
+
 [sqlfluff:rules:capitalisation.keywords]
 # The project already writes keywords in lowercase (select, from, join).
+capitalisation_policy = lower
+
+[sqlfluff:rules:capitalisation.functions]
+# sum(), coalesce(), row_number(). CP03 is not a layout rule:
+# `dbt lint` flags it, `dbt fmt` does not fix it.
+extended_capitalisation_policy = lower
+
+[sqlfluff:rules:capitalisation.literals]
+# null, true, false. CP04: flagged by `dbt lint`, not fixed by `dbt fmt`.
 capitalisation_policy = lower

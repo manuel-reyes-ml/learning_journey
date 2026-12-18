@@ -6,5 +6,6 @@ select
     accepted_at,
     entry_session
 from {{ ref('fct_market__event_entries') }}
-where boundary_case is not null
-  and (entry_session is null or entry_session <= filing_date)
+where
+    boundary_case is not null
+    and (entry_session is null or entry_session <= filing_date)
