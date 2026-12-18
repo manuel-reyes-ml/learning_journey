@@ -160,7 +160,7 @@ repos:
   - repo: local
     hooks:
       - id: dbt-check
-        name: dbt parse + lint (market_rehearsal)
+        name: dbt parse + fmt + lint (market_rehearsal)
         entry: make dbt-check
         language: system
         pass_filenames: false
