@@ -1,6 +1,8 @@
 -- Public date dimension. Written in SQL on purpose: it carries the contract the
 -- Python model cannot have, and it adds the weekday logic SQL handles well.
 
+{{ config(enabled=target.type == 'snowflake') }}
+
 with flagged_dates as (
     select * from {{ ref('int_dates__flag_holidays') }}
 ),
