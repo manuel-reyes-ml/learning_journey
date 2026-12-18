@@ -38,6 +38,14 @@ def _import_loader() -> ModuleType:
 loader = _import_loader()
 
 
+# The function is a pytest yield fixture:
+# - A function that contains yield is a generator. pytest runs it up to yield, pauses it,
+#   runs your test, and then continues it from where it stopped.
+# - So the code before yield is setup and the code after it is cleanup. Cleanup runs once
+#   the test has finished. It's typed Iterator[None] because it produces no value: the
+#   test only needs the side effect.
+# - autouse=True means tests get the fixture automatically without listing it in their
+#   arguments, so all 16 tests run in test mode.
 @pytest.fixture(autouse=True)
 def _one_table(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     """One table, and stamina in test mode: no backoff, at most 3 attempts."""
@@ -45,6 +53,15 @@ def _one_table(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
         "customers", schema="test", file="customers.csv", sha256=SHA, columns={"ID": "BIGINT"}
     )
     monkeypatch.setattr(loader, "TABLES", (table,))
+
+    # test mode means two things: retries happen with no waiting in between, and the number
+    # of attempts is forced to the value you pass (3 here), overriding the attempts=4 in your
+    # real code. That's why the "503, 503, then 200" test succeeds on its third try, and the
+    # "server down" test sees exactly 3 requests.
+    #
+    # stamina.set_testing(...) is a context manager that turns on stamina's test mode when the
+    # with starts and restores the previous setting when it ends. Because the with block wraps
+    # the yield, test mode is on for exactly one test at a time.
     with stamina.set_testing(True, attempts=3):
         yield
 
