@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import sys
 from pathlib import Path
 from types import ModuleType
 from typing import Final
@@ -12,9 +13,15 @@ import pytest
 SCRIPT: Final[Path] = Path(__file__).resolve().parents[1] / "format_on_edit.py"
 
 
+# A normal import does two things: it creates the module, and it records it in sys.modules
+# (Python's list of loaded modules, by name) before running the module's code. When you load a
+# file by its path, you have to do the second step yourself. Your loader can't run without it,
+# because a @dataclass looks itself up there. Because the decorators run while the module's code
+# runs, so the module has to be registered first.
+#
 # A normal import format_on_edit only works if the file is on sys.path or inside a package. scripts/
 # is neither, so the code does by hand the three steps that import normally does for you:
-# 1)FIND -> 2)CREATE -> 3)EXECUTE
+# 1)FIND -> 2)CREATE -> 3)ADD TO SYS -> 4)EXECUTE
 def _load() -> ModuleType:
     # 1) This makes a ModuleSpec, which is a description of the module: its name ("format_on_edit"),
     #    where it lives (SCRIPT), and which loader can read it (SourceFileLoader for a .py file).
@@ -31,7 +38,9 @@ def _load() -> ModuleType:
     #    (module.__dict__) is almost empty.
     module = importlib.util.module_from_spec(spec)
 
-    # 3) The loader reads the source, compiles it, and runs the whole file top to bottom using
+    sys.modules[spec.name] = module
+
+    # 4) The loader reads the source, compiles it, and runs the whole file top to bottom using
     #    module.__dict__ as its global namespace. Every def, class, constant or import at the top
     #    level of the file becomes a key in that dict. This is the step that fills in the module.
     spec.loader.exec_module(module)
