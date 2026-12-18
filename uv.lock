@@ -881,12 +881,12 @@ wheels = [
 
 [[package]]
 name = "dbt"
-version = "2.0.14"
+version = "2.0.20"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "mashumaro", extra = ["msgpack"] },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/b9/2e/075512fb72ce59e1d7cb58ecd7d3308536112af516c581cd081621afd453/dbt-2.0.14.tar.gz", hash = "sha256:80f20bc6db0a46883d6cefd6b51c99633528e3acb14b4707c148c39b9b429883", size = 3337, upload-time = "2026-12-02T07:43:41.244Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/69/d2/bab77a03410ac5d42a6d119a3ca5c2e84fa7363620c84c87e0daa842c841/dbt-2.0.20.tar.gz", hash = "sha256:ed03b317835f0ea1cecaa2d48f9d8c911affe4d6e5ae24d3041a3a267bac0442", size = 3332, upload-time = "2026-12-15T00:16:12.273Z" }
 
 [[package]]
 name = "debugpy"
