@@ -1,4 +1,8 @@
-""" """
+"""Test the loader's fetch step with httpx2.MockTransport: no network, no waits.
+
+Lives in courses/dbt_fundamentals/python_tests/.
+Run: uv run pytest courses/dbt_fundamentals/python_tests
+"""
 
 from __future__ import annotations
 
