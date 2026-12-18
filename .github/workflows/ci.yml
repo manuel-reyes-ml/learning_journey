@@ -140,7 +140,9 @@ jobs:
   #
   # The authoritative dbt gate. It runs everything the dbt hooks run, plus what
   # no hook runs:
-  #   1. make dbt-check  -> dbt parse + dbt lint           (= the dbt-check hook)
+  #   1. make dbt-check DBT_FMT_FLAGS=--check
+  #                      -> dbt parse + dbt fmt --check + dbt lint
+  #                         (= the dbt-check hook, but read-only: CI reports, never fixes)
   #   2. make market     -> generate -> load -> [empty pass: new DB] -> dbt build.
   #      `dbt build` runs, in lineage order, each model's unit tests
   #      (= the dbt-unit-tests hook), then the model, then its data tests.
@@ -184,8 +186,8 @@ jobs:
       - name: Install lj-foundations (with dbt)
         run: uv sync --locked --package lj-foundations
 
-      - name: dbt parse + lint (same target as the dbt-check hook)
-        run: make dbt-check
+      - name: dbt parse + fmt --check + lint (dbt-check hook's target, read-only)
+        run: make dbt-check DBT_FMT_FLAGS=--check
 
       - name: Generate, load, bootstrap and build (unit tests -> models -> data tests)
         run: make market
