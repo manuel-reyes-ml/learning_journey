@@ -8,18 +8,20 @@ WITH paid_orders AS (
         p.payment_finalized_date,
         c.first_name AS customer_first_name,
         c.last_name AS customer_last_name
-    FROM raw.jaffle_shop.orders AS orders
+    FROM {{ source('jaffle_shop', 'orders') }} AS orders
     LEFT JOIN (
         SELECT
             orderid AS order_id,
             max(created) AS payment_finalized_date,
             sum(amount) / 100.0 AS total_amount_paid
-        FROM raw.stripe.payment
+        FROM {{ source('stripe', 'payment') }}
         WHERE status <> 'fail'
         GROUP BY 1
     ) AS p
         ON orders.id = p.order_id
-    LEFT JOIN raw.jaffle_shop.customers AS c ON orders.user_id = c.id
+    LEFT JOIN
+        {{ source('jaffle_shop', 'customers') }} AS c
+        ON orders.user_id = c.id
 ),
 
 customer_orders AS (
@@ -28,8 +30,8 @@ customer_orders AS (
         min(order_date) AS first_order_date,
         max(order_date) AS most_recent_order_date,
         count(orders.id) AS number_of_orders
-    FROM raw.jaffle_shop.customers AS c
-    LEFT JOIN raw.jaffle_shop.orders AS orders
+    FROM {{ source('jaffle_shop', 'customers') }} AS c
+    LEFT JOIN {{ source('jaffle_shop', 'orders') }} AS orders
         ON orders.user_id = c.id
     GROUP BY 1
 )
