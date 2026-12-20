@@ -1,8 +1,8 @@
 models:
-  - name: stg_jaffle_shop_customers
+  - name: stg_jaffle_shop__customers
     description: Staged customer data from our jaffle shop app.
     columns:
-      - name: customer_id  # use column alias from stage model
+      - name: customer_id # use column alias from stage model
         description: The primary key for customers.
         data_tests:
           - unique
@@ -16,19 +16,22 @@ models:
           - unique
           - not_null
       - name: status
-        description: "{{doc('order_status')}}"  # double quotes on YAML file
+        description: "{{doc('order_status')}}" # double quotes on YAML file
         data_tests:
           - accepted_values:
               arguments:
-                values: [
-                  'placed', 'shipped',
-                  'completed', 'returned',
-                  'return_pending',
-                ]
+                values:
+                  [
+                    "placed",
+                    "shipped",
+                    "completed",
+                    "returned",
+                    "return_pending",
+                  ]
       - name: customer_id
         description: The foreign key to stg_customers.customer_id
         data_tests:
           - relationships:
               arguments:
-                to: ref('stg_jaffle_shop_customers')
+                to: ref('stg_jaffle_shop__customers')
                 field: customer_id
