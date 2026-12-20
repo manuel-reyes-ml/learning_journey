@@ -12,7 +12,7 @@ exactly the same thing. Both output a bare comma, and no quote marks reach the c
 ] -%}
 
 with orders as (
-    select * from {{ ref('stg_jaffle_shop_orders') }}
+    select * from {{ ref('stg_jaffle_shop__orders') }}
 ),
 
 pivoted as (
