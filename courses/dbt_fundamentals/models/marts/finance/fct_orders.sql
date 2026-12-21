@@ -15,7 +15,12 @@ payments as (
 order_payments as (
     select
         order_id,
-        sum(case when status = 'success' then amount end) as amount
+        sum(
+            case
+                when payment_status = 'success'
+                    then payment_amount
+            end
+        ) as amount
 
     from payments
     group by order_id
@@ -25,7 +30,7 @@ final as (
     select
         orders.order_id,
         orders.customer_id,
-        orders.order_date,
+        orders.order_placed_at,
         coalesce(order_payments.amount, 0) as amount
 
     from orders
@@ -35,4 +40,4 @@ final as (
 )
 
 select * from final
-order by order_date desc
+order by order_placed_at desc
