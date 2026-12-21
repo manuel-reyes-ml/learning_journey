@@ -19,7 +19,7 @@ pivoted as (
     select
         customer_id,
     {% for status in order_status_types -%}
-        count(case when status = '{{ status }}' then 1 end)
+        count(case when order_status = '{{ status }}' then 1 end)
             as orders_{{ status }}{{ "," if not loop.last }}
 
     
