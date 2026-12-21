@@ -3,7 +3,7 @@ with
 -- Import CTEs
 
 customers as (
-    select * from {{ ref('stg_jaffle_shop__customers') }}
+    select * from {{ ref('dim_marketing__customers') }}
 ),
 
 orders as (
@@ -27,10 +27,10 @@ paid_orders as (
         on orders.customer_id = customers.customer_id
 ),
 
-x as (
+acc_value as (
     select
         p.order_id,
-        sum(t2.total_amount_paid) as clv_bad
+        sum(t2.total_amount_paid) as customer_lifetime_value
     from paid_orders as p
     left join
         paid_orders as t2
@@ -39,37 +39,27 @@ x as (
     order by 1
 ),
 
-customer_orders as (
-    select
-        customers.customer_id,
-        min(orders.order_placed_at) as first_order_date,
-        max(orders.order_placed_at) as most_recent_order_date,
-        count(orders.order_id) as number_of_orders
-    from customers
-    left join orders
-        on customers.customer_id = orders.customer_id
-    group by 1
-),
-
 windowed as (
     select
-        p.*,
-        x.clv_bad as customer_lifetime_value,
-        c.first_order_date as fdos,
-        row_number() over (order by p.order_id) as transaction_seq,
+        paid_orders.*,
+        acc_value.customer_lifetime_value,
+        customers.first_order_date as fdos,
+        row_number() over (order by paid_orders.order_id) as transaction_seq,
         row_number()
-            over (partition by p.customer_id order by p.order_id)
-            as customer_sales_seq,
+            over (
+                partition by paid_orders.customer_id
+                order by paid_orders.order_id
+            ) as customer_sales_seq,
         case
-            when c.first_order_date = p.order_placed_at
+            when customers.first_order_date = paid_orders.order_placed_at
                 then 'new'
             else 'return'
         end as nvsr
-    from paid_orders as p
-    left join customer_orders as c
-        on p.customer_id = c.customer_id
-    left outer join x
-        on p.order_id = x.order_id
+    from paid_orders
+    left join customers
+        on paid_orders.customer_id = customers.customer_id
+    left outer join acc_value
+        on paid_orders.order_id = acc_value.order_id
     order by 1
 ),
 
@@ -93,6 +83,6 @@ final as (
     from windowed
 )
 
--- Simple Select Statment
+-- Simple Select Statement
 
 select * from final
