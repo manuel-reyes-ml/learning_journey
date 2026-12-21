@@ -13,7 +13,7 @@ models:
           - accepted_values:
               arguments:
                 values: ["credit_card", "bank_transfer", "coupon", "gift_card"]
-      - name: status
+      - name: payment_status
         description: "{{doc('payments_status')}}"
         data_tests:
           - accepted_values:
@@ -24,5 +24,5 @@ models:
         data_tests:
           - relationships:
               arguments:
-                to: ref('stg_jaffle_shop_orders')
+                to: ref('stg_jaffle_shop__orders')
                 field: order_id
