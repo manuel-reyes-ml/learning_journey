@@ -7,7 +7,7 @@ customers as (
 ),
 
 orders as (
-    select * from {{ source('jaffle_shop', 'orders') }}
+    select * from {{ ref('stg_jaffle_shop__orders') }}
 ),
 
 payments as (
@@ -29,19 +29,19 @@ p as (
 
 paid_orders as (
     select
-        orders.id as order_id,
-        orders.user_id as customer_id,
-        orders.order_date as order_placed_at,
-        orders.status as order_status,
+        orders.order_id,
+        orders.customer_id,
+        orders.order_placed_at,
+        orders.order_status,
         p.total_amount_paid,
         p.payment_finalized_date,
         customers.first_name as customer_first_name,
         customers.last_name as customer_last_name
     from orders
     left join p
-        on orders.id = p.order_id
+        on orders.order_id = p.order_id
     left join customers
-        on orders.user_id = customers.id
+        on orders.customer_id = customers.id
 ),
 
 x as (
@@ -59,12 +59,12 @@ x as (
 customer_orders as (
     select
         customers.id as customer_id,
-        min(orders.order_date) as first_order_date,
-        max(orders.order_date) as most_recent_order_date,
-        count(orders.id) as number_of_orders
+        min(orders.order_placed_at) as first_order_date,
+        max(orders.order_placed_at) as most_recent_order_date,
+        count(orders.order_id) as number_of_orders
     from customers
     left join orders
-        on customers.id = orders.user_id
+        on customers.id = orders.customer_id
     group by 1
 ),
 
