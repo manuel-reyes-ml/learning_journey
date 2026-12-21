@@ -3,7 +3,7 @@ with
 -- Import CTEs
 
 customers as (
-    select * from {{ source('jaffle_shop', 'customers') }}
+    select * from {{ ref('stg_jaffle_shop__customers') }}
 ),
 
 orders as (
@@ -41,7 +41,7 @@ paid_orders as (
     left join p
         on orders.order_id = p.order_id
     left join customers
-        on orders.customer_id = customers.id
+        on orders.customer_id = customers.customer_id
 ),
 
 x as (
@@ -58,13 +58,13 @@ x as (
 
 customer_orders as (
     select
-        customers.id as customer_id,
+        customers.customer_id,
         min(orders.order_placed_at) as first_order_date,
         max(orders.order_placed_at) as most_recent_order_date,
         count(orders.order_id) as number_of_orders
     from customers
     left join orders
-        on customers.id = orders.customer_id
+        on customers.customer_id = orders.customer_id
     group by 1
 ),
 
