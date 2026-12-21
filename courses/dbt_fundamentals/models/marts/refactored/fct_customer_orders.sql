@@ -11,18 +11,19 @@ orders as (
 ),
 
 payments as (
-    select * from {{ source('stripe', 'payment') }}
+    select * from {{ ref('stg_stripe__payments') }}
 ),
 
 -- Logical CTEs
 
+-- staging
 p as (
     select
-        orderid as order_id,
-        max(created) as payment_finalized_date,
-        sum(amount) / 100.0 as total_amount_paid
+        order_id,
+        max(created_at) as payment_finalized_date,
+        sum(payment_amount) as total_amount_paid
     from payments
-    where status <> 'fail'
+    where payment_status <> 'fail'
     group by 1
 ),
 
