@@ -1,5 +1,5 @@
 models:
-  - name: stg_stripe_payments
+  - name: stg_stripe__payments
     description: Staged payments data from our stripe schema
     columns:
       - name: payment_id
@@ -12,13 +12,13 @@ models:
         data_tests:
           - accepted_values:
               arguments:
-                values: ['credit_card', 'bank_transfer', 'coupon', 'gift_card']
+                values: ["credit_card", "bank_transfer", "coupon", "gift_card"]
       - name: status
         description: "{{doc('payments_status')}}"
         data_tests:
           - accepted_values:
               arguments:
-                values: ['success', 'fail']
+                values: ["success", "fail"]
       - name: order_id
         description: The foreign key to stg_orders.order_id
         data_tests:
