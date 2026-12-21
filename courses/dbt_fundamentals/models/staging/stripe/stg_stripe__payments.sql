@@ -7,7 +7,6 @@ transformed as (
     select
         status as payment_status,
         _batched_at,
-        _source_file,
         id as payment_id,
         orderid as order_id,
         paymentmethod as payment_method,
