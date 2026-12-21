@@ -7,25 +7,10 @@ customers as (
 ),
 
 orders as (
-    select * from {{ ref('stg_jaffle_shop__orders') }}
-),
-
-payments as (
-    select * from {{ ref('stg_stripe__payments') }}
+    select * from {{ ref('fct_orders') }}
 ),
 
 -- Logical CTEs
-
--- staging
-p as (
-    select
-        order_id,
-        max(created_at) as payment_finalized_date,
-        sum(payment_amount) as total_amount_paid
-    from payments
-    where payment_status <> 'fail'
-    group by 1
-),
 
 paid_orders as (
     select
@@ -33,13 +18,11 @@ paid_orders as (
         orders.customer_id,
         orders.order_placed_at,
         orders.order_status,
-        p.total_amount_paid,
-        p.payment_finalized_date,
-        customers.first_name as customer_first_name,
-        customers.last_name as customer_last_name
+        orders.total_amount_paid,
+        orders.payment_finalized_date,
+        customers.customer_first_name,
+        customers.customer_last_name
     from orders
-    left join p
-        on orders.order_id = p.order_id
     left join customers
         on orders.customer_id = customers.customer_id
 ),
