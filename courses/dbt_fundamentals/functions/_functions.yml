@@ -1,6 +1,8 @@
 functions:
   - name: payment_method_group
     description: "Groups a Stripe payment method: cash, non_cash or unknown."
+    # scalar = One row → one value, payment_method_group('coupon') → non_cash
+    # aggregate = Many rows → one value, A custom sum() or avg() used with group by
     config:
       type: scalar
     arguments:
@@ -9,3 +11,6 @@ functions:
         description: "Raw payment method, for example credit_card,"
     returns:
       data_type: varchar
+
+# Leaving 'config: type:' out gives you scalar anyway, so the line is optional.
+# I included it to make the intent clear.
