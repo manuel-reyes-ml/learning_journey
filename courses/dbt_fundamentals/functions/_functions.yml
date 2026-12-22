@@ -1,0 +1,11 @@
+functions:
+  - name: payment_method_group
+    description: "Groups a Stripe payment method: cash, non_cash or unknown."
+    config:
+      type: scalar
+    arguments:
+      - name: payment_method
+        data_type: varchar
+        description: "Raw payment method, for example credit_card,"
+    returns:
+      data_type: varchar
