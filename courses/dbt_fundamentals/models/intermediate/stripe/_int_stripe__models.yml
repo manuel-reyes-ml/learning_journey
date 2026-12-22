@@ -1,0 +1,36 @@
+models:
+  - name: int_stripe__payments_grouped
+    description: "One row per payment, with its payment method group."
+    columns:
+      - name: payment_id
+        description: "Primary key."
+        data_tests: [unique, not_null]
+      - name: payment_method_group
+        description: "cash or non_cash. unknown fails the test on purpose,"
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["cash", "non_cash"]
+
+unit_tests:
+  - name: test_payment_method_group_covers_every_branch
+    model: int_stripe__payments_grouped
+    given:
+      - input: ref('stg_stripe__payments')
+        format: dict
+        rows:
+          - { payment_id: 1, payment_method: credit_card }
+          - { payment_id: 2, payment_method: bank_transfer }
+          - { payment_id: 3, payment_method: coupon }
+          - { payment_id: 4, payment_method: gift_card }
+          - { payment_id: 5, payment_method: crypto }
+          - { payment_id: 6, payment_method: null }
+    expect:
+      format: dict
+      rows:
+        - { payment_id: 1, payment_method_group: cash }
+        - { payment_id: 2, payment_method_group: cash }
+        - { payment_id: 3, payment_method_group: non_cash }
+        - { payment_id: 4, payment_method_group: non_cash }
+        - { payment_id: 5, payment_method_group: unknown }
+        - { payment_id: 6, payment_method_group: unknown }
