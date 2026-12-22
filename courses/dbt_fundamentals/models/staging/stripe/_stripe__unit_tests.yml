@@ -1,0 +1,16 @@
+unit_tests:
+  - name: test_payment_amount_converts_cents_to_dollars
+    model: stg_stripe__payments
+    given:
+      - input: source('stripe', 'payment')
+        format: dict
+        rows:
+          - { id: 1, amount: 1999 }
+          - { id: 2, amount: -550 }
+          - { id: 3, amount: null }
+    expect:
+      format: dict
+      rows:
+        - { payment_id: 1, payment_amount: 19.99 }
+        - { payment_id: 2, payment_amount: -5.50 }
+        - { payment_id: 3, payment_amount: null }
