@@ -35,7 +35,17 @@
 #}
 
 {% macro duckdb__scalar_function_sql(target_relation) %}
+
+    {# 1. Full function name: database.schema.function #}
     create or replace function {{ target_relation.render() }}(
+
+        {# 2. Argument names only, comma-separated: [a, b] -> "a, b".
+              Types are left out: DuckDB 1.5 rejects typed arguments
+              on a default database file. #}
         {{ model.arguments | map(attribute='name') | join(', ') }}
+
+    {# 3. Your logic, wrapped in a cast. The cast replaces the missing
+          RETURNS clause, so the output type is still guaranteed. #}
     ) as cast(({{ model.compiled_code }}) as {{ model.returns.data_type }});
+    
 {% endmacro %}
