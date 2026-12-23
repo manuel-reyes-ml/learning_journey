@@ -106,6 +106,8 @@ sources:
                   arguments:
                     to: source('jaffle_shop', 'orders')
                     field: id
+                  config:
+                    where: "_etl_loaded_at < now()::timestamp -  interval 1 day"
           - name: sku
             description: "Foreign key from products table."
             data_tests:
