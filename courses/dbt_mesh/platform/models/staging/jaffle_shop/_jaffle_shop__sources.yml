@@ -1,0 +1,145 @@
+sources:
+  - name: jaffle_shop # 1st argument of source()
+    description: >
+      E-commerce data landed in DuckDB by load_raw.py from
+      the CVSs downloaded from Amazon's S3 public data from
+      dbt tutorials.
+    database: raw
+    schema: jaffle_shop
+
+    tables:
+      - name: customers # 2nd argument of source()
+        description: "Complete registry for all customers."
+        columns:
+          - name: id
+            description: "Surrogate key. One unique ID per customer."
+            data_tests: [unique, not_null]
+          - name: name
+            description: "Given name + last name of customer per row."
+            data_tests: [not_null]
+      - name: stores
+        description: "Complete registry for all stores."
+        columns:
+          - name: id
+            description: "Surrogate key. One unique ID per store."
+            data_tests: [unique, not_null]
+          - name: name
+            description: "Store name based on the city it is located at."
+            data_tests: [unique, not_null]
+          - name: opened_at
+            description: "Timestamp of the date the store was opened."
+            data_tests: [not_null]
+          - name: tax_rate
+            description: "Official tax rate according to store location."
+            data_tests: [not_null]
+      - name: orders
+        description: "Complete registry for all orders."
+        columns:
+          - name: id
+            description: "Surrogate key. One unique ID per order/row."
+            data_tests: [unique, not_null]
+          - name: customer
+            description: "Foreign key for customer ID from customers table."
+            data_tests:
+              - not_null
+              - relationships:
+                  arguments:
+                    to: source('jaffle_shop', 'customers')
+                    field: id
+          - name: ordered_at
+            description: "Timestamp of the date of the order."
+            data_tests: [not_null]
+          - name: store_id
+            description: "Foreign key for store ID from stores table."
+            data_tests:
+              - not_null
+              - relationships:
+                  arguments:
+                    to: source('jaffle_shop', 'stores')
+                    field: id
+          - name: subtotal
+            description: "Subtotal amount per order ID."
+            data_tests: [not_null]
+          - name: tax_paid
+            description: "Tax paid amount per order ID."
+            data_tests: [not_null]
+          - name: order_total
+            description: "Total amount per order ID."
+            data_tests: [not_null]
+      - name: products
+        description: "Complete registry for all products."
+        columns:
+          - name: sku
+            description: "Unique internal code assigned to each product. Primary key."
+            data_tests: [unique, not_null]
+          - name: name
+            description: "Name of the product, as its shown in product label."
+            data_tests: [unique, not_null]
+          - name: type
+            description: "Described the type of product. Defined values only."
+            data_tests:
+              - not_null
+              - accepted_values:
+                  arguments:
+                    values: ["jaffle", "beverage"]
+          - name: price
+            description: "Regular price per product."
+            data_tests: [not_null]
+          - name: description
+            description: "Description of the product, based of ingredients and other features."
+        data_tests:
+          - unique:
+              name: source_jaffle_shop__products_one_unique_row_per_sku_name
+              arguments:
+                column_name: "sku || '|' || name"
+      - name: items
+        description: "Complete registry for all items."
+        columns:
+          - name: id
+            description: "Surrogate key. One unique ID per item."
+            data_tests: [unique, not_null]
+          - name: order_id
+            description: "Foreign key from orders table."
+            data_tests:
+              - not_null
+              - relationships:
+                  arguments:
+                    to: source('jaffle_shop', 'orders')
+                    field: id
+          - name: sku
+            description: "Foreign key from products table."
+            data_tests:
+              - not_null
+              - relationships:
+                  arguments:
+                    to: source('jaffle_shop', 'products')
+                    field: sku
+      - name: supplies
+        description: "Complete registry for all supplies."
+        columns:
+          - name: id # duplicate rows (id is unique per product)
+            description: >
+              Unique internal code assigned to each supply. Duplicated rows are found, but
+              combination of ID + name should be unique still.
+            data_tests: [not_null]
+          - name: name
+            description: "Supply name, describing its features: tpye, size, appeareance."
+            data_tests: [not_null]
+          - name: cost
+            description: "Regular cost amount per supply item."
+            data_tests: [not_null]
+          - name: perishable
+            description: "Define wether supply item is perisable. True or False only."
+            data_tests:
+              - not_null
+              - accepted_values:
+                  arguments:
+                    values: [true, false]
+          - name: sku
+            description: "Foreign key from products table."
+            data_tests:
+              - not_null
+              - relationships:
+                  arguments:
+                    to: source('jaffle_shop', 'products')
+                    field: sku
