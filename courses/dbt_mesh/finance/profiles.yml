@@ -1,0 +1,8 @@
+mesh:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: ../data/dev.duckdb
+      schema: dbt_mreyes # must match in both, or finance can't find fct_orders
+      threads: 4
