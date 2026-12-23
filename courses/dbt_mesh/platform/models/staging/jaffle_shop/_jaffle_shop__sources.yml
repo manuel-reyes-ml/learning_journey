@@ -106,6 +106,9 @@ sources:
                   arguments:
                     to: source('jaffle_shop', 'orders')
                     field: id
+                  # With where, dbt swaps the tested table for a filtered subquery,
+                  # so only items loaded more than a day ago get checked. In case the
+                  # order arrives late to the orders table.
                   config:
                     where: "_etl_loaded_at < now()::timestamp -  interval 1 day"
           - name: sku
