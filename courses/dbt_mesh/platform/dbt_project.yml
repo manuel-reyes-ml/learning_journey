@@ -1,0 +1,19 @@
+name: core_platform
+profile: mesh
+version: "1.0.0"
+require-dbt-version: ">=2.0.0,<3.0.0"
+restrict-access: true # other projects can only ref public models
+
+model-paths: ["models"]
+
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+models:
+  core_platform:
+    +schema: platform
+    staging:
+      +materialized: view
+    marts:
+      +materialized: table
+      +access: public
