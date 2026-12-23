@@ -1,0 +1,15 @@
+name: jaffle_finance
+profile: mesh
+version: "1.0.0"
+require-dbt-version: ">=2.0.0,<3.0.0"
+
+model-paths: ["models"]
+
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+models:
+  jaffle_finance:
+    +schema: finance
+    marts:
+      +materialized: table
