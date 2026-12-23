@@ -12,14 +12,17 @@ __all__ = [
     "DATA_MARKET_DIR",
     "DBT_DIR",
     "DBT_FUND_DIR",
+    "DBT_MESH_DIR",
     "FOUNDATIONS_DIR",
     "FUND_DB",
     "MARKET_DB",
     "MARKET_DBT_DIR",
     "MARKET_SEEDS_DIR",
+    "MESH_DB",
     "OUTPUT_DIR",
     "PROJECT_ROOT",
     "RAW_DATA_FUND_DIR",
+    "RAW_DATA_MESH_DIR",
     "SQL_DIR",
     "display_path",
 ]
@@ -83,6 +86,11 @@ MARKET_DB: Final[Path] = _env_dir("LJ_MARKET_DB", MARKET_DBT_DIR / "market.duckd
 DBT_FUND_DIR: Final[Path] = PROJECT_ROOT / "courses" / "dbt_fundamentals"
 RAW_DATA_FUND_DIR: Final[Path] = DBT_FUND_DIR / "data" / "raw"
 FUND_DB: Final[Path] = DBT_FUND_DIR / "data" / "raw.duckdb"
+
+# dbt Mesh dbt project
+DBT_MESH_DIR: Final[Path] = PROJECT_ROOT / "courses" / "dbt_mesh"
+RAW_DATA_MESH_DIR: Final[Path] = DBT_MESH_DIR / "data" / "raw"
+MESH_DB: Final[Path] = DBT_MESH_DIR / "data" / "raw.duckdb"
 
 
 def display_path(path: Path) -> Path:
