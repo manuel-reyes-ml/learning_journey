@@ -1,0 +1,4 @@
+packages:
+- local: ../platform
+  name: core_platform
+sha1_hash: 2747786a72a27af6ba9e78ec7ecd5400122a94cf
