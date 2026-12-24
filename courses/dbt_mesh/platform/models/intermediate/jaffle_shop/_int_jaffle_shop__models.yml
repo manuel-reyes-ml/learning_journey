@@ -1,0 +1,52 @@
+models:
+  - name: int_jaffle_shop__orders
+    description: "Grain of orders, customers and locations joined."
+    data_tests:
+      - unique:
+          name: int_jaffle_shop__orders_one_unique_order_per_customer_ordered_at
+          arguments:
+            column_name: "order_id || '|' || customer_id || '|' || ordered_at"
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: order_id
+        description: "Foreign key. One unique ID per order/row."
+        data_type: varchar
+        data_tests: [unique, not_null]
+      - name: location_id
+        description: "Foreign key for store ID from orders stg model."
+        data_type: varchar
+        data_tests: [not_null]
+      - name: customer_id
+        description: "Foreign key for customer ID from orders stg model."
+        data_type: varchar
+        data_tests: [not_null]
+      - name: order_total
+        description: "Total amount per order ID."
+        data_type: double
+        data_tests: [not_null]
+      - name: tax_paid
+        description: "Tax paid amount per order ID."
+        data_type: double
+        data_tests: [not_null]
+      - name: ordered_at
+        description: "Timestamp of the date of the order."
+        data_type: timestamp
+        data_tests: [not_null]
+      - name: customer_name
+        description: "Given name + last name of customer, from customers stg model."
+        data_type: varchar
+        data_tests: [not_null]
+      - name: location_name
+        description: "Store name based on the city it is located at, from locations stg model."
+        data_type: varchar
+        data_tests: [not_null]
+      - name: tax_rate
+        description: "Official tax rate according to store location."
+        data_type: bigint
+        data_tests: [not_null]
+      - name: location_opened_at
+        description: "Timestamp of the date the store was opened."
+        data_type: timestamp
+        data_tests: [not_null]
