@@ -1,0 +1,114 @@
+models:
+  - name: fct_jaffle_shop__orders
+    description: >
+      Grain of each order. Include all attributes from intermediate orders model
+      and adding new attributes to identify ordered day, month and year separately.
+    data_tests:
+      - unique:
+          name: fct_jaffle_shop__orders_one_unique_order_per_customer_ordered_at
+          arguments:
+            column_name: "order_id || '|' || customer_id || '|' || ordered_at"
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: order_id
+        description: "Primeray key -> foreign. One unique ID per order/row."
+        data_type: varchar
+        constraints:
+          - type: not_null # enforced by Snowflake: blocks nulls during the build
+          - type: primary_key # Snowflake records it but does not enforce it; the test does
+        data_tests: [unique, not_null]
+      - name: location_id
+        description: "Foreign key for store ID from orders stg model."
+        data_type: varchar
+        data_tests: [not_null]
+      - name: customer_id
+        description: "Foreign key for customer ID from orders stg model."
+        data_type: varchar
+        data_tests: [not_null]
+      - name: order_total
+        description: "Total amount per order ID."
+        data_type: double
+        data_tests: [not_null]
+      - name: tax_paid
+        description: "Tax paid amount per order ID."
+        data_type: double
+        data_tests: [not_null]
+      - name: ordered_at
+        description: "Timestamp of the date of the order."
+        data_type: timestamp
+        data_tests: [not_null]
+      - name: customer_name
+        description: "Given name + last name of customer, from customers stg model."
+        data_type: varchar
+        data_tests: [not_null]
+      - name: location_name
+        description: "Store name based on the city it is located at, from locations stg model."
+        data_type: varchar
+        data_tests: [not_null]
+      - name: tax_rate
+        description: "Official tax rate according to store location."
+        data_type: bigint
+        data_tests: [not_null]
+      - name: location_opened_at
+        description: "Timestamp of the date the store was opened."
+        data_type: timestamp
+        data_tests: [not_null]
+      - name: ordered_month
+        description: "Populate month from ordered_at. Using date_part()."
+        data_type: bigint
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+      - name: ordered_day
+        description: "Populate day from ordered_at. Using date_part()."
+        data_type: bigint
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  [
+                    1,
+                    2,
+                    3,
+                    4,
+                    5,
+                    6,
+                    7,
+                    8,
+                    9,
+                    10,
+                    11,
+                    12,
+                    13,
+                    14,
+                    15,
+                    16,
+                    17,
+                    18,
+                    19,
+                    20,
+                    21,
+                    22,
+                    23,
+                    24,
+                    25,
+                    26,
+                    27,
+                    28,
+                    29,
+                    30,
+                    31,
+                  ]
+      - name: ordered_year
+        description: "Populate year from ordered_at. Using date_part()."
+        data_type: bigint
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [2016]
