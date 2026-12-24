@@ -78,6 +78,11 @@ sources:
             data_tests: [not_null]
       - name: products
         description: "Complete registry for all products."
+        data_tests:
+          - unique:
+              name: source_jaffle_shop__products_one_unique_row_per_sku_name
+              arguments:
+                column_name: "sku || '|' || name"
         columns:
           - name: sku
             description: "Unique internal code assigned to each product. Primary key."
@@ -97,11 +102,6 @@ sources:
             data_tests: [not_null]
           - name: description
             description: "Description of the product, based of ingredients and other features."
-        data_tests:
-          - unique:
-              name: source_jaffle_shop__products_one_unique_row_per_sku_name
-              arguments:
-                column_name: "sku || '|' || name"
       - name: items
         description: "Complete registry for all items."
         columns:
@@ -136,7 +136,11 @@ sources:
             description: >
               Unique internal code assigned to each supply. Duplicated rows are found, but
               combination of ID + name should be unique still.
-            data_tests: [not_null]
+            data_tests:
+              - not_null
+              - one_to_one:
+                  arguments:
+                    paired_column: name
           - name: name
             description: "Supply name, describing its features: tpye, size, appeareance."
             data_tests: [not_null]
