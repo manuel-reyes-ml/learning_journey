@@ -131,11 +131,16 @@ sources:
                     field: sku
       - name: supplies
         description: "Complete registry for all supplies."
+        data_tests:
+          - dbt_utils.unique_combination_of_columns:
+              arguments:
+                combination_of_columns: [id, sku]
         columns:
           - name: id # duplicate rows (id is unique per product)
             description: >
               Unique internal code assigned to each supply. Duplicated rows are found, but
-              combination of ID + name should be unique still.
+              combination of ID + sku should be unique still.
+            # dbt picks up generic tests from tests/generic/, so any table can use it with a few lines of YAML.
             data_tests:
               - not_null
               - one_to_one:
