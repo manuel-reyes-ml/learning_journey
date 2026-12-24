@@ -1,5 +1,5 @@
 models:
-  - name: fct_jaffle_shop__orders
+  - name: fct_operations__orders
     description: >
       Grain of each order. Include all attributes from intermediate orders model
       and adding new attributes to identify ordered day, month and year separately.
