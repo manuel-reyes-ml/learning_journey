@@ -5,6 +5,7 @@ require-dbt-version: ">=2.0.0,<3.0.0"
 restrict-access: true # other projects can only ref public models
 
 model-paths: ["models"]
+test-paths: ["tests"]
 
 target-path: "target"
 clean-targets: ["target", "dbt_packages"]
@@ -17,3 +18,5 @@ models:
     marts:
       +materialized: table
       +access: public
+      +meta:
+        maturity: low
