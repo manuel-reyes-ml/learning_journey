@@ -1,0 +1,197 @@
+models:
+  - name: stg_jaffle_shop__customers
+    description: "Complete registry for all customers."
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: customer_id
+        description: "Surrogate key. One unique ID per customer."
+        data_type: varchar
+        data_tests: [unique, not_null]
+      - name: customer_name
+        description: "Given name + last name of customer per row."
+        data_type: varchar
+        data_tests: [not_null]
+  - name: stg_jaffle_shop__locations
+    description: "Complete registry for all stores."
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: location_id
+        description: "Surrogate key. One unique ID per store."
+        data_type: varchar
+        data_tests: [unique, not_null]
+      - name: location_name
+        description: "Store name based on the city it is located at."
+        data_type: varchar
+        data_tests: [unique, not_null]
+      - name: location_opened_at
+        description: "Timestamp of the date the store was opened."
+        data_type: timestamp
+        data_tests: [not_null]
+      - name: tax_rate
+        description: "Official tax rate according to store location."
+        data_type: bigint
+        data_tests: [not_null]
+  - name: stg_jaffle_shop__orders
+    description: "Complete registry for all orders."
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: order_id
+        description: "Surrogate key. One unique ID per order/row."
+        data_type: varchar
+        data_tests: [unique, not_null]
+      - name: customer_id
+        description: "Foreign key for customer ID from customers table."
+        data_type: varchar
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_jaffle_shop__customers')
+                field: customer_id
+      - name: ordered_at
+        description: "Timestamp of the date of the order."
+        data_type: timestamp
+        data_tests: [not_null]
+      - name: location_id
+        description: "Foreign key for store ID from stores table."
+        data_type: varchar
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_jaffle_shop__locations')
+                field: location_id
+      - name: subtotal
+        description: "Subtotal amount per order ID."
+        data_type: double
+        data_tests: [not_null]
+      - name: tax_paid
+        description: "Tax paid amount per order ID."
+        data_type: double
+        data_tests: [not_null]
+      - name: order_total
+        description: "Total amount per order ID."
+        data_type: double
+        data_tests: [not_null]
+  - name: stg_jaffle_shop__products
+    description: "Complete registry for all products."
+    config:
+      contract:
+        enforced: true
+    data_tests:
+      - unique:
+          name: source_jaffle_shop__products_one_unique_row_per_sku_name
+          arguments:
+            column_name: "product_id || '|' || product_name"
+    columns:
+      - name: product_id
+        description: "Unique internal code assigned to each product. Primary key."
+        data_type: varchar
+        data_tests: [unique, not_null]
+      - name: product_name
+        description: "Name of the product, as its shown in product label."
+        data_type: varchar
+        data_tests: [unique, not_null]
+      - name: product_type
+        description: "Described the type of product. Defined values only."
+        data_type: varchar
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["jaffle", "beverage"]
+      - name: product_price
+        description: "Regular price per product."
+        data_type: double
+        data_tests: [not_null]
+      - name: product_description
+        description: "Description of the product, based of ingredients and other features."
+        data_type: varchar
+      - name: is_food_item
+        description: "Identify if the item is food or beverage. True or False allow only"
+        data_type: boolean
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [true, false]
+      - name: is_drink_item
+        description: "Identify if the item is food or beverage. True or False allow only"
+        data_type: boolean
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [true, false]
+  - name: stg_jaffle_shop__order_items
+    description: "Complete registry for all items."
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: order_item_id
+        description: "Surrogate key. One unique ID per item."
+        data_type: varchar
+        data_tests: [unique, not_null]
+      - name: order_id
+        description: "Foreign key from orders table."
+        data_type: varchar
+        data_tests: [not_null]
+      - name: product_id
+        description: "Foreign key from products table."
+        data_type: varchar
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_jaffle_shop__products')
+                field: product_id
+  - name: stg_jaffle_shop__supplies
+    description: "Complete registry for all supplies."
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: supply_uuid
+        description: >
+          Unique generated surrogate key combining supply_id + product_id.
+          Using dbt_utils.generate_surrogate_key function.
+        data_type: varchar
+        data_tests: [unique, not_null]
+      - name: supply_id # duplicate rows (id is unique per product)
+        description: >
+          Unique internal code assigned to each supply. Duplicated rows are found, but
+          combination of supply_id + product_id should be unique still.
+        data_type: varchar
+        data_tests: [not_null]
+      - name: supply_name
+        description: "Supply name, describing its features: tpye, size, appeareance."
+        data_type: varchar
+        data_tests: [not_null]
+      - name: supply_cost
+        description: "Regular cost amount per supply item."
+        data_type: double
+        data_tests: [not_null]
+      - name: is_perishable_supply
+        description: "Define wether supply item is perisable. True or False only."
+        data_type: boolean
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [true, false]
+      - name: product_id
+        description: "Foreign key from products table."
+        data_type: varchar
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_jaffle_shop__products')
+                field: product_id
