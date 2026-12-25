@@ -1,0 +1,11 @@
+groups:
+  - name: finance
+    description: "Core-platform models: "
+    owner:
+      name: finance-group
+      email: finance-group@myemail.com
+  - name: product
+    description: "Core-platform models: "
+    owner:
+      name: product-group
+      email: product-group@myemail.com
