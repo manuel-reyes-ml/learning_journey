@@ -5,7 +5,6 @@ models:
       Grain of each order. Include all attributes from intermediate orders model
       and adding new attributes to identify ordered day, month and year separately.
     config:
-      access: private
       group: finance
       contract:
         enforced: true
@@ -132,6 +131,7 @@ models:
       Grain of order_items, joined with orders intermediate model to reflect
       the product id per order_item id.
     config:
+      group: finance
       contract:
         enforced: true
     data_tests:
