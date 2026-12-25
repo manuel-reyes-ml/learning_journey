@@ -1,0 +1,118 @@
+models:
+  - name: fct_finance__order_items
+    description: >
+      Grain of order_items, joined with orders intermediate model to reflect
+      the product id per order_item id.
+    data_tests:
+      - unique:
+          name: fct_finance__order_items_one_unique_order_item_id_order_id_product_id
+          arguments:
+            column_name: "order_item_id || '|' || order_id || '|' || product_id"
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: order_item_id
+        description: "Primary key -> surrogate. One unique ID per item."
+        data_type: varchar
+        data_tests: [unique, not_null]
+      - name: order_id
+        description: "Foreign key from order_items table."
+        data_type: varchar
+        data_tests: [not_null]
+      - name: product_id
+        description: "Foreign key from order_items table."
+        data_type: varchar
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_jaffle_shop__products')
+                field: product_id
+      - name: location_id
+        description: "Foreign key for store ID from orders stg model."
+        data_type: varchar
+        data_tests: [not_null]
+      - name: customer_id
+        description: "Foreign key for customer ID from orders stg model."
+        data_type: varchar
+        data_tests: [not_null]
+      - name: order_total
+        description: "Total amount per order ID."
+        data_type: double
+        data_tests: [not_null]
+      - name: tax_paid
+        description: "Tax paid amount per order ID."
+        data_type: double
+        data_tests: [not_null]
+      - name: ordered_at
+        description: "Timestamp of the date of the order."
+        data_type: timestamp
+        data_tests: [not_null]
+      - name: customer_name
+        description: "Given name + last name of customer, from customers stg model."
+        data_type: varchar
+        data_tests: [not_null]
+      - name: location_name
+        description: "Store name based on the city it is located at, from locations stg model."
+        data_type: varchar
+        data_tests: [not_null]
+      - name: tax_rate
+        description: "Official tax rate according to store location."
+        data_type: bigint
+        data_tests: [not_null]
+      - name: location_opened_at
+        description: "Timestamp of the date the store was opened."
+        data_type: timestamp
+        data_tests: [not_null]
+
+  - name: dim_finance__product_supplies
+    description: ""
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: product_id
+        description: "Unique internal code assigned to each product. Primary key."
+        data_type: varchar
+        data_tests: [unique, not_null]
+      - name: product_name
+        description: "Name of the product, as its shown in product label."
+        data_type: varchar
+        data_tests: [unique, not_null]
+      - name: product_type
+        description: "Described the type of product. Defined values only."
+        data_type: varchar
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["jaffle", "beverage"]
+      - name: product_price
+        description: "Regular price per product."
+        data_type: double
+        data_tests: [not_null]
+      - name: product_description
+        description: "Description of the product, based of ingredients and other features."
+        data_type: varchar
+        data_tests: [unique, not_null]
+      - name: is_food_item
+        description: "Identify if the item is food or beverage. True or False allow only"
+        data_type: boolean
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [true, false]
+      - name: is_drink_item
+        description: "Identify if the item is food or beverage. True or False allow only"
+        data_type: boolean
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [true, false]
+      - name: supply_cost
+        description: "Total cost of supplies for a single product."
+        data_type: double
+        data_tests: [not_null]
