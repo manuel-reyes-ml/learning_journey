@@ -1,6 +1,6 @@
 models:
   - name: dim_product__product_supplies
-    description: ""
+    description: "Grain of product id, that include its cost supply."
     config:
       group: product
       contract:
