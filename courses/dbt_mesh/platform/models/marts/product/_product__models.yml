@@ -2,6 +2,7 @@ models:
   - name: dim_product__product_supplies
     description: ""
     config:
+      group: product
       contract:
         enforced: true
     columns:
