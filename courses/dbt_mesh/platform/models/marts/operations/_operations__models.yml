@@ -9,6 +9,8 @@ models:
           arguments:
             column_name: "order_id || '|' || customer_id || '|' || ordered_at"
     config:
+      access: private
+      group: finance
       contract:
         enforced: true
     latest_version: 1 # Call out which version will be the default version when running this model
