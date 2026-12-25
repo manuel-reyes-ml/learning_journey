@@ -1,14 +1,16 @@
 models:
   - name: int_jaffle_shop__orders
     description: "Grain of orders, customers and locations joined."
+    config:
+      access: private
+      group: finance
+      contract:
+        enforced: true
     data_tests:
       - unique:
           name: int_jaffle_shop__orders_one_unique_order_per_customer_ordered_at
           arguments:
             column_name: "order_id || '|' || customer_id || '|' || ordered_at"
-    config:
-      contract:
-        enforced: true
     columns:
       - name: order_id
         description: "Foreign key. One unique ID per order/row."
