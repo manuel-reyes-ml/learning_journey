@@ -1,10 +1,20 @@
 mesh:
   target: dev
   outputs:
+    # Why this is the production pattern: dev and prod write to separate
+    # databases, so an experiment can't break what other teams read.
     dev:
       type: duckdb
       path: ../data/dev.duckdb
       schema: dbt_mreyes
+      threads: 4
+      attach:
+        - path: ../data/raw.duckdb
+          read_only: true
+    prod:
+      type: duckdb
+      path: ../data/prod.duckdb
+      schema: analytics
       threads: 4
       attach:
         - path: ../data/raw.duckdb
