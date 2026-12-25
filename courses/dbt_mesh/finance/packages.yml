@@ -1,2 +1,5 @@
 packages:
   - local: ../platform
+
+# dbt deps --upgrade
+# Rerun it whenever platform's packages change (installed packages for example).
