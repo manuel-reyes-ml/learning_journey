@@ -11,6 +11,18 @@ models:
     config:
       contract:
         enforced: true
+    latest_version: 1 # Call out which version will be the default version when running this model
+    versions: # Add versioning section defining each version and listing changes to contract
+      - v: 1
+        deprecation_date: 2027-01-01
+      - v: 2
+        columns:
+          - name: order_amount #v2 Adds in new column name and date type change
+            data_type: double
+          - name: location_opened_at
+            data_type: date
+          - include: all # Includes all other columns
+            exclude: [order_total] # But removes the old name of order_total
     columns:
       - name: order_id
         description: "Primeray key -> foreign. One unique ID per order/row."
