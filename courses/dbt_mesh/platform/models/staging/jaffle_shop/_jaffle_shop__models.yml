@@ -2,6 +2,8 @@ models:
   - name: stg_jaffle_shop__customers
     description: "Complete registry for all customers."
     config:
+      access: private
+      group: finance
       contract:
         enforced: true
     columns:
@@ -16,6 +18,8 @@ models:
   - name: stg_jaffle_shop__locations
     description: "Complete registry for all stores."
     config:
+      access: private
+      group: finance
       contract:
         enforced: true
     columns:
@@ -38,6 +42,8 @@ models:
   - name: stg_jaffle_shop__orders
     description: "Complete registry for all orders."
     config:
+      access: private
+      group: finance
       contract:
         enforced: true
     columns:
@@ -82,6 +88,8 @@ models:
   - name: stg_jaffle_shop__products
     description: "Complete registry for all products."
     config:
+      access: private
+      group: product
       contract:
         enforced: true
     data_tests:
@@ -113,6 +121,7 @@ models:
       - name: product_description
         description: "Description of the product, based of ingredients and other features."
         data_type: varchar
+        data_tests: [unique, not_null]
       - name: is_food_item
         description: "Identify if the item is food or beverage. True or False allow only"
         data_type: boolean
@@ -132,6 +141,8 @@ models:
   - name: stg_jaffle_shop__order_items
     description: "Complete registry for all items."
     config:
+      access: private
+      group: finance
       contract:
         enforced: true
     columns:
@@ -155,6 +166,8 @@ models:
   - name: stg_jaffle_shop__supplies
     description: "Complete registry for all supplies."
     config:
+      access: private
+      group: product
       contract:
         enforced: true
     columns:
