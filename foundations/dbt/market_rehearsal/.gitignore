@@ -7,3 +7,6 @@ target/
 *.duckdb.wal
 site/
 site_*/
+
+# dbt anonymous usage ID (per machine)
+.user.yml
