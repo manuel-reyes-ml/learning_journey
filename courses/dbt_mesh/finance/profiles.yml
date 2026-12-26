@@ -6,3 +6,8 @@ mesh:
       path: ../data/dev.duckdb
       schema: dbt_mreyes # must match in both, or finance can't find fct_orders
       threads: 4
+    prod:
+      type: duckdb
+      path: ../data/prod.duckdb
+      schema: analytics # must match platform's prod schema
+      threads: 4
