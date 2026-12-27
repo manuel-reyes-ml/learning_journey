@@ -26,6 +26,11 @@ models:
       # types; constraints need a table.
       contract:
         enforced: true
+    data_tests: # list of tests on this model
+      - dbt_utils.unique_combination_of_columns: # use dbt_utils' tests functions
+          name: stg_market__bars_one_row_per_ticker_session # your own readable name for it
+          arguments:
+            combination_of_columns: [ticker, session_date]
     columns:
       - name: ticker
         description: "Exchange ticker symbol."
@@ -55,11 +60,6 @@ models:
         description: "Shares traded in the session."
         data_type: bigint
         data_tests: [not_null]
-    data_tests: # list of tests on this model
-      - unique: # use dbt's built-in "unique" test
-          name: stg_market__bars_one_row_per_ticker_session # your own readable name for it
-          arguments:
-            column_name: "ticker || '|' || session_date"
 
   - name: stg_market__insider_events
     description: >
