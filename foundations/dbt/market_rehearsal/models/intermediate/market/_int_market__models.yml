@@ -30,6 +30,15 @@ models:
     config:
       contract:
         enforced: true
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          name: int_bars_mapped_to_session_opens_one_row_per_ticker_session
+          arguments: # what the test checks
+            # The grain is ticker + session. session_open_at is computed from
+            # session_date, so adding it to the key would test nothing extra.
+            combination_of_columns: [ticker, session_date]
+          # config:                                         # how the test behaves (severity, where…)
+          #   severity: error
     columns:
       - name: ticker
         description: "Exchange ticker symbol. From stg_market__bars."
@@ -43,15 +52,6 @@ models:
         description: "Trading session date (NYSE calendar) + session open time 09:30 ET."
         data_type: timestamp
         data_tests: [not_null]
-    data_tests:
-      - unique:
-          name: int_bars_mapped_to_session_opens_one_row_per_ticker_session
-          arguments: # what the test checks
-            # The grain is ticker + session. session_open_at is computed from
-            # session_date, so adding it to the key would test nothing extra.
-            column_name: "ticker || '|' || session_date"
-          # config:                                         # how the test behaves (severity, where…)
-          #   severity: error
 
   - name: int_market__all_dates
     description: "Grain of dates in date data type for specific period of time."
