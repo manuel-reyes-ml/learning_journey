@@ -186,7 +186,7 @@ jobs:
       - name: Install lj-foundations (with dbt)
         run: uv sync --locked --package lj-foundations
 
-      - name: dbt parse + fmt --check + lint (dbt-check hook's target, read-only)
+      - name: dbt parse + check + fmt --check + lint (dbt-check hook's target, read-only)
         run: make dbt-check DBT_FMT_FLAGS=--check
 
       - name: Generate, load, bootstrap and build (unit tests -> models -> data tests)
