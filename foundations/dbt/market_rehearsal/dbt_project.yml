@@ -101,3 +101,11 @@ data_tests:
     # without this line `dbt parse` fails with "...is private to the 'market'
     # group". Tests are allowed group members, so put them in the group too.
     +group: market
+
+# dbt check -> runs all check rules from package. Also dbt build runs it
+# automatically, and when configured to 'error' stops if a rule fails.
+checks:
+  dbt_project_evaluator:
+    testing:
+      fct_missing_primary_key_tests:
+        +severity: error # the package's rules only warn by default
