@@ -1,5 +1,8 @@
 packages:
+- package: dbt-labs/dbt_project_evaluator
+  name: dbt_project_evaluator
+  version: 2.0.3
 - package: dbt-labs/dbt_utils
   name: dbt_utils
-  version: 1.4.1
-sha1_hash: 324340f91fa6209d83effd377f2cbe828d3bd667
+  version: 1.4.2
+sha1_hash: 9dc715730e6d5761826e73ae839e34f90f2e114e
