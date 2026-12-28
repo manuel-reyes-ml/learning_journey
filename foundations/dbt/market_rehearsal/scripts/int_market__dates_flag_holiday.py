@@ -1,5 +1,8 @@
 """ """
 
+# dbt v2.0 does not run Python models yet. This was reworked as
+# an SQL model 'dim_market__dayes_flag_holiday.sql' in marts.
+
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
