@@ -34,11 +34,13 @@
   //     in Claude Code, with Daybright's approval. Claude Code plans and reviews;
   //     OpenCode executes the approved task brief.
   //   - Controls in this file: global `read` denies on .env* and
-  //     data/raw|processed|outputs, and the build agents' shell + edit hard stops
-  //     on the same paths. They cannot see inside a recursive grep/find from the
-  //     repo root, or a test or pipeline run that prints real rows. So in a tree
-  //     that holds real data: keep that data OUTSIDE the repo (external_directory
-  //     asks below), and run anything that reads it yourself, not through OpenCode.
+  //     data/raw|processed|outputs, and the shell + edit hard stops on the same
+  //     paths, which `policies` below applies to every agent, helpers included.
+  //     They cannot see inside a recursive grep/find from the repo root, a search
+  //     with the built-in `grep` tool (OpenCode checks its pattern, not its path),
+  //     or a test or pipeline run that prints real rows. So in a tree that holds
+  //     real data: keep that data OUTSIDE the repo (external_directory asks below),
+  //     and run anything that reads it yourself, not through OpenCode.
   //   - Never paste real records into a session; task briefs carry no real values.
   //     gitleaks + detect-private-key in pre-commit guard what reaches Git.
   // ---------------------------------------------------------------------------
@@ -109,6 +111,51 @@
     { "action": "read", "resource": "*/data/processed/*", "effect": "deny" },
     { "action": "read", "resource": "data/outputs/*",     "effect": "deny" },
     { "action": "read", "resource": "*/data/outputs/*",   "effect": "deny" }
+  ],
+
+  // === Hard stops for EVERY agent, built-in helpers included (ADR-0014) ======
+  // A permission rule belongs to one agent, and a subagent runs on its OWN rules.
+  // So the hard stops in `build` never reached the helpers: on 2.6.7, `explore`
+  // ran `cat .env` for plan-cloud and `general` ran `git commit` for build-gated,
+  // with no prompt. A policy is checked after every agent's rules and after saved
+  // "Allow always" approvals, so no agent can lift it.
+  //   - A resource is "<tool>:<value>". Same wildcards and order as `permissions`.
+  //   - These only refuse. The agent's own rules still decide everything else.
+  //   - Needs OpenCode 2.0.29 or newer. An older one skips the block and only logs it,
+  //     so the build agents below keep their own copies as a second layer.
+  //     scripts/tests/test_harness_config.py fails if a copy has no policy here.
+  "policies": [
+    // Real data never reaches an OpenCode Go model (C67): any command that names a
+    // real-data directory is refused, whatever the verb.
+    { "action": "tool.use", "resource": "shell:*data/raw*",       "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:*data/processed*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:*data/outputs*",   "effect": "deny" },
+    // Secrets, `.env.example` included (open that one with the read tool). Not one
+    // `*.env*`: it would also refuse a search for `os.environ`, which the
+    // security-auditor has to run. In order: .env · .env* or ".env" · .env.local ·
+    // open('.env') · open(".env").
+    { "action": "tool.use", "resource": "shell:*.env *",          "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:*.env? *",         "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:*.env.*",          "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:*.env'*",          "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:*.env\"*",         "effect": "deny" },
+    // You commit, push and merge. (Same patterns as `build`: see the note there.)
+    { "action": "tool.use", "resource": "shell:git commit *",       "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:git push *",         "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:git * commit *",     "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:git * push *",       "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:git reset --hard *", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:gh pr create *",     "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:gh pr merge *",      "effect": "deny" },
+    // Files no agent edits: real data, secrets, the protected roadmap, the lock.
+    { "action": "tool.use", "resource": "edit:*data/raw/*",       "effect": "deny" },
+    { "action": "tool.use", "resource": "edit:*data/processed/*", "effect": "deny" },
+    { "action": "tool.use", "resource": "edit:*data/outputs/*",   "effect": "deny" },
+    { "action": "tool.use", "resource": "edit:*.env",             "effect": "deny" },
+    { "action": "tool.use", "resource": "edit:*.env.*",           "effect": "deny" },
+    { "action": "tool.use", "resource": "edit:*.env.example",     "effect": "allow" },  // back to the agent's own rule
+    { "action": "tool.use", "resource": "edit:*roadmap.html",     "effect": "deny" },
+    { "action": "tool.use", "resource": "edit:*uv.lock",          "effect": "deny" }
   ],
 
   // === Providers =============================================================
@@ -232,8 +279,25 @@
     // glm-5.3 in `/models`; if one does not, the suffix is not valid for this model.
     // ALTERNATIVE for `explore` (v5.0): deepseek-v4.1-flash — same AA Index (32) at
     // ~16x the requests per 5 h; explore reads, it does not drive a terminal.
-    "general": { "model": "opencode-go/glm-5.3#max" },
-    "explore": { "model": "opencode-go/glm-5.3#high" },
+    //
+    // PERMISSIONS (ADR-0014): out of the box both may run any shell command without
+    // asking, and `general` may edit. `explore` is "read-only" only in its prompt.
+    //   general - asks before every command and edit, whichever agent launched it.
+    //   explore - no shell. It keeps read, grep, glob and the web tools, which is all
+    //             a search needs, so plan-cloud and learn stay read-only for real.
+    "general": {
+      "model": "opencode-go/glm-5.3#max",
+      "permissions": [
+        { "action": "shell", "resource": "*", "effect": "ask" },
+        { "action": "edit",  "resource": "*", "effect": "ask" }
+      ]
+    },
+    "explore": {
+      "model": "opencode-go/glm-5.3#high",
+      "permissions": [
+        { "action": "shell", "resource": "*", "effect": "deny" }
+      ]
+    },
 
     // === PLAN — built-in, DISABLED =========================================
     // The built-in `plan` was the local-only privacy boundary. With local
@@ -592,16 +656,17 @@
   // `instructions` is unchanged in V2. AGENTS.md is loaded automatically — it
   // holds the behavioural contract and the production non-negotiables, and it is
   // ALSO imported by Claude Code (`@AGENTS.md` in CLAUDE.md), so it stays the single
-  // portable source of truth. (V2 no longer reads CLAUDE.md — AGENTS.md is the one to keep.)
+  // portable source of truth. (V2 reads a CLAUDE.md only in a folder that has no
+  // AGENTS.md, so the Claude-only notes never load here.)
   //
   // IMPORTANT: `instructions` is FLAT — OpenCode has no glob-activation semantics.
-  // Every file listed here loads in EVERY session, regardless of the `globs:` /
-  // `alwaysApply:` frontmatter (only build_claude_rules.py reads it). So list only the rules that
-  // apply to nearly all work; route the specialist rules per-agent instead (below).
+  // Every file listed here loads in EVERY session and EVERY subagent, whatever its
+  // `paths:` header says (only Claude Code reads that). So list only what applies to
+  // nearly all work: python-core. AGENTS.md tells the agent to read the other rule
+  // files that match before it plans or edits, and the specialist agents carry theirs
+  // (below). observability and project-scaffold were listed here until ADR-0016.
   "instructions": [
-    ".github/docs/prompts/rules/python-core.md",        // style, types, docstrings, pandas, errors
-    ".github/docs/prompts/rules/observability.md",      // structlog, stamina, pydantic-settings, secrets
-    ".github/docs/prompts/rules/project-scaffold.md"    // tree, uv, ruff/mypy, Makefile, Docker, CI
+    ".github/docs/prompts/rules/python-core.md"         // style, types, docstrings, pandas, errors
   ]
 
   // === Specialist rules — routed per agent ===================================
@@ -630,18 +695,18 @@
   //   - RESOLVED 2026-11-18: `{file:...}` in an agent body is NOT expanded in
   //     2.x — docs-sync quoted its import lines verbatim. Fixed by generation
   //     (scripts/build_opencode_agents.py), see the specialist-rules note above.
-  //   - Commands: `subtask` → `subagent`. V2 docs say subtask currently has no
-  //     effect (commands run in the current session), so verify that context
-  //     isolation still happens before relying on it.
+  //   - Commands: `subtask` → `subagent`. `subagent: true` runs the command in its
+  //     own background session (verified 2026-11-19 with /eval).
   //
   // `streamlit-patterns.md` is narrow enough to reference ad hoc with @ when
   // working in `app/` — it does not need a standing route. NOTE: V2 commands do
   // not expand @path inside stored templates; @ still works when typed in chat.
   //
-  // NOTE: observability.md is in `instructions` AND routed to security-auditor.
-  // That is intentional and harmless — a subagent runs in its own context, so
-  // there is no double-load in a single window.
+  // NOTE: never list a rule in `instructions` AND route it to an agent. `instructions`
+  // loads in subagents too, so that agent gets it twice in one window (observability
+  // did, in security-auditor, until ADR-0016).
   //
   // Rule sources live in .github/docs/prompts/rules/ since ADR-0013 (Cursor retired,
-  // CORRECTION 69). Claude Code reads its generated copies in .claude/rules/ (ADR-0009).
+  // CORRECTION 69). Claude Code reads the same files through links in .claude/rules/
+  // (ADR-0016).
 }
