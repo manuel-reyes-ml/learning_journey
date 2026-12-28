@@ -34,9 +34,11 @@ template's structure exactly.
 - **Files to Change:** table of exact paths, change type, reason per file — include
   `docs/adr/000N-….md` if this task involves a decision with a real rejected alternative,
   and `architecture.dsl` if containers or boundaries change
-- **Rules to Read First:** one row per specialist rule that matches a file in
-  **Files to Change** — never the three OpenCode always loads (`python-core`,
-  `observability`, `project-scaffold`):
+- **Rules to Read First:** one row per rule that matches a file in **Files to Change** —
+  never `python-core`, which OpenCode always loads:
+  - logging, redaction, settings, retries → `observability.md`
+  - `pyproject.toml`, `Dockerfile`, `Makefile`, CI, `.pre-commit-config.yaml` →
+    `project-scaffold.md`
   - `cli.py`, `errors.py`, `__main__.py`, `scripts/`, `commands/` → `cli-patterns.md`
   - `*.sql`, `dbt_project.yml`, dbt `models/` → `dbt-sql.md`
   - run manifests, caches, event logs, intake, `runs/`, `reports/` → `provenance.md`

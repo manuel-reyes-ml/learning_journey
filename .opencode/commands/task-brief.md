@@ -12,6 +12,6 @@ model: opencode-go/kimi-k3.1-pro#high
      that as shell, comments included (found 2026-11-19; guarded by
      scripts/tests/test_command_templates.py). -->
 
-!`bash .github/scripts/task_brief_context.sh $1`
+!`bash .github/scripts/task_brief_context.sh $ARGUMENTS`
 
 !`cat .github/docs/prompts/commands/task-brief.md`
