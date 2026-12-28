@@ -3,9 +3,9 @@
 > Standing instructions for every agent session in this repo.
 > Read natively by **OpenCode**; **Claude Code** loads it through the `@AGENTS.md`
 > import in `CLAUDE.md`. This is the single source of the behavioural contract.
-> Detail lives in `.github/docs/prompts/rules/*.md` (mirrored for Claude Code as
-> generated copies in `.claude/rules/`), glob-scoped so most rules load only when
-> relevant.
+> Detail lives in `.github/docs/prompts/rules/*.md` (`.claude/rules/` links to the same
+> files), path-scoped so a rule loads only when relevant. The table at the end says which
+> rule covers which files.
 > **Commit this file to Git.**
 
 **Career-transition context:** roadmap **v10.0** · **Stage 1 — Internal AI Builder
@@ -235,9 +235,14 @@ reads, or you're unsure why a line is needed.
 
 ---
 
-## Detail rules — `.github/docs/prompts/rules/` (glob-scoped)
+## Detail rules — `.github/docs/prompts/rules/` (path-scoped)
 
-| File | Loads when editing |
+**Read the rules that match before you plan or edit.** Claude Code adds a rule by itself
+once a matching file is opened. OpenCode has no such loading: it starts with `python-core`
+only (`instructions` in `opencode.jsonc`), so read the others from this table. The
+specialist agents carry theirs (`scripts/build_opencode_agents.py`).
+
+| File | Covers |
 |---|---|
 | `python-core.md` | any `.py` — style, types, docstrings, Polars/pandas, errors, async |
 | `observability.md` | logging / redaction / settings / retry paths |
@@ -245,13 +250,9 @@ reads, or you're unsure why a line is needed.
 | `provenance.md` | manifests, caches, event logs, intake, `runs/`, `reports/` |
 | `testing-and-eval.md` | `tests/**`, `conftest.py`, `eval_dataset.json` |
 | `dbt-sql.md` | `*.sql`, `dbt_project.yml`, dbt `models/` / `macros/` / `snapshots/` |
-| `project-scaffold.md` | **always** (`alwaysApply`) — `pyproject.toml`, `Dockerfile`, `Makefile`, CI |
-| `architecture-docs.md` | **always** (`alwaysApply`) — `docs/adr/**`, `*.dsl`, `README.md` |
+| `project-scaffold.md` | `pyproject.toml`, `Dockerfile`, `compose.yaml`, `Makefile`, CI, pre-commit, `opencode.jsonc`; repo layout |
+| `architecture-docs.md` | `docs/**/*.md` (ADRs too), `*.dsl`, `README.md` |
 | `ai-sdk-patterns.md` | `src/ai/**`, providers, guardrails, schemas, agents |
 | `streamlit-patterns.md` | `app/**`, `pages/**` |
-| `git-workflow.md` | **always** (`alwaysApply`) — `.github/**`, `CHANGELOG.md` |
+| `git-workflow.md` | `.github/**`, `CHANGELOG.md`, `.gitignore`; branches, commits, PRs |
 | `learning-mode.md` | agent-requested (teaching depth, stage calibration) |
-
-OpenCode has no glob loading: it loads `python-core`, `observability` and
-`project-scaffold` in every session (`instructions` in `opencode.jsonc`) and inlines the
-rest into the agents that need them (`scripts/build_opencode_agents.py`).
