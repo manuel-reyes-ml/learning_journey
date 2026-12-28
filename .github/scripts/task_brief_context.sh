@@ -3,9 +3,9 @@
 # task_brief_context.sh — context loader for /task-brief. Read-only. ADR-0003.
 #
 # Emits ISSUE_NUMBER as its first line. The shared body reads the Issue number
-# from that line rather than from `$1`, because argument substitution differs
-# per harness: `$1` interpolates on OpenCode and is literal in a Claude Code
-# skill body (ADR-0011). The number enters here, through the invocation.
+# from that line rather than from `$1`, because that placeholder differs per
+# harness: it is the first argument on OpenCode and the second on Claude Code
+# (ADR-0011). Both wrappers pass the whole argument to this script instead.
 # ---------------------------------------------------------------------------
 set -uo pipefail
 
