@@ -1,7 +1,6 @@
 ---
 description: Project structure (incl. the dual agent-harness layer), uv environment management, ruff/mypy config, Makefile, Docker and CI
-globs: ["pyproject.toml", "Dockerfile", ".dockerignore", "Makefile", ".github/**/*.yml", ".github/**/*.yaml", "*.toml", "uv.lock"]
-alwaysApply: true
+paths: ["pyproject.toml", "Dockerfile", ".dockerignore", "compose.yaml", "Makefile", ".pre-commit-config.yaml", ".github/**/*.yml", ".github/**/*.yaml", "*.toml", "uv.lock", "opencode.jsonc", ".claude/settings.json"]
 ---
 
 # Project Scaffold — Structure, Tooling, Docker & CI
@@ -37,15 +36,15 @@ project_name/
 │   ├── skills/<name>/SKILL.md    # thin stubs → .github/docs/prompts/commands/<name>.md
 │   ├── agents/                   # GENERATED — scripts/build_claude_agents.py
 │   ├── output-styles/learn.md    # GENERATED — Claude twin of learning-mode.md
-│   └── rules/                    # GENERATED — scripts/build_claude_rules.py (ADR-0009)
+│   └── rules/                    # LINKS → .github/docs/prompts/rules/ (ADR-0016)
 ├── .github/
 │   ├── workflows/ci.yml
 │   ├── docs/
 │   │   ├── prompts/agents/       # 🆕 SHARED agent bodies (+ optional <n>.claude-delta.md)
 │   │   ├── prompts/commands/     # 🆕 SHARED command bodies — edit here, never in wrappers
-│   │   ├── prompts/rules/        # 🆕 Glob-scoped rules — canonical SOURCE (ADR-0013)
-│   │   │   ├── python-core.md    #   → .claude/rules/ (generated) and OpenCode
-│   │   │   ├── observability.md  #     `instructions` / agent bodies (generated)
+│   │   ├── prompts/rules/        # 🆕 Path-scoped rules — canonical SOURCE (ADR-0013)
+│   │   │   ├── python-core.md    #   ← linked from .claude/rules/; OpenCode reads it
+│   │   │   ├── observability.md  #     through `instructions` / agent bodies (generated)
 │   │   │   ├── testing-and-eval.md
 │   │   │   ├── project-scaffold.md
 │   │   │   ├── architecture-docs.md
@@ -58,7 +57,7 @@ project_name/
 │   ├── plans/                    # 🆕 plan artifacts — the only planner write path (ADR-0004/0007)
 │   ├── ISSUE_TEMPLATE/
 │   └── pull_request_template.md
-├── .pre-commit-config.yaml       # 🆕 gitleaks · ruff · uv-lock · hook-versions-check · claude-*-check · opencode-agents-check
+├── .pre-commit-config.yaml       # 🆕 gitleaks · ruff · uv-lock · symlinks · hook-versions-check · claude-agents-check · opencode-agents-check
 ├── .python-version               # 🆕 3.14 — written by `uv python pin 3.14`
 ├── .env.example                  # committed, EMPTY values, APP_* keys only (see observability.md)
 ├── .gitignore                    # see git-workflow.md + the harness block below
@@ -106,7 +105,6 @@ project_name/
 │   └── views/                    # page scripts — NOT `pages/` (st.navigation ignores it and warns)
 ├── scripts/                      # One-off scripts (synthetic data, migrations)
 │   ├── build_claude_agents.py    # 🆕 generator — Claude subagents have no import mechanism
-│   ├── build_claude_rules.py     # 🆕 generator — .claude/rules/ does not expand @path
 │   ├── build_opencode_agents.py  # 🆕 generator — OpenCode 2.x does not expand {file:...} (ADR-0001 §14)
 │   ├── check_hook_versions.py    # 🆕 read-only check — hook pins match uv.lock (C21 item 6)
 │   └── format_on_edit.py         # 🆕 OpenCode format-on-edit — runs the commit's ruff-format hook (ADR-0013)
@@ -134,16 +132,17 @@ touch src/py.typed
 
 ## 🤖 Agent Harness Layer (dual harness — CORRECTION 42)
 
-> Kept deliberately short: this rule loads in every Claude Code and OpenCode session.
-> The reasoning lives in the ADRs, not here.
+> Kept deliberately short. The reasoning lives in the ADRs, not here.
 
 - **One contract.** `AGENTS.md` is the behaviour source. `CLAUDE.md` = `@AGENTS.md` +
   Claude-only addenda. Keep Claude Code's `/config` → *Project instructions* on the
   default (`claude-md-or-agents-md`): the load-both mode is expected to double-load
   `AGENTS.md` alongside the import — confirm with `/memory` before ever changing it.
-- **Generated ≠ edited.** `.claude/agents/`, `.claude/output-styles/` and `.claude/rules/`
-  are build outputs — edit the source (`.github/docs/prompts/agents/`, `.github/docs/prompts/rules/`),
-  then `make claude-gen`. Drift is blocked by pre-commit and re-checked in CI.
+- **Generated ≠ edited.** `.claude/agents/` and `.claude/output-styles/` are build outputs —
+  edit the source (`.github/docs/prompts/agents/`), then `make claude-gen`. Drift is blocked by
+  pre-commit and re-checked in CI. `.claude/rules/*.md` are links to
+  `.github/docs/prompts/rules/`: edit the source, nothing to rebuild. A new rule needs a link
+  (`ln -s ../../.github/docs/prompts/rules/<name>.md .claude/rules/`).
   In `.opencode/agents/` only the body is generated (same prompts + `.github/docs/prompts/rules/`);
   the frontmatter stays hand-edited. `make opencode-agents`; `make harness-gen` does both.
 - **Enforcement lives in config.** `.claude/settings.json` permissions + `hooks/guard.py`.
@@ -151,10 +150,15 @@ touch src/py.typed
   Allowlists follow CORRECTION 65 too: allow `uv lock --check` / `uv sync --locked`, never
   `uv sync --frozen`. Attribution is `"attribution": {"commit": "", "pr": ""}` —
   `includeCoAuthoredBy` is deprecated (Claude Code ≥ 2.0.62); never set both.
-- **Verify path-scoped rules load.** A generated `.claude/rules/*.md` with a `paths:` list
+- **Let Claude Code check its own files.** An agent or skill with an invalid header is
+  skipped without an error; `make claude-validate` (also in CI) is what catches it (ADR-0015).
+- **Hard stops go in `policies`** (`opencode.jsonc`), not only in an agent's `permissions`: a
+  subagent runs on its own rules, the built-in `general` and `explore` included (ADR-0014).
+- **Verify path-scoped rules load.** A `.claude/rules/*.md` with a `paths:` list
   loads only when Claude *reads* a matching file. Parser bugs on `paths:` formats have been
-  reported (anthropics/claude-code #13905, #17204) — after a change, open a matching file
-  and confirm the rule in `/memory` before trusting it.
+  reported (anthropics/claude-code #13905, #17204) — after a change, have Claude read a
+  matching file and look for `Loaded .github/docs/prompts/rules/<rule>.md` under the read.
+  `/memory` doesn't list path-scoped rules.
 - **Commit:** `settings.json`, `hooks/`, `skills/`, `agents/`, `rules/`, `output-styles/`.
   **Never commit:** `**/.claude/settings.local.json`, `**/CLAUDE.local.md`,
   `**/.claude/agent-memory-local/` (see the `.gitignore` block below).
@@ -325,7 +329,8 @@ repos:
     rev: v4.5.0
     hooks:
       - {id: conventional-pre-commit, stages: [commit-msg]}
-  # + the local hooks: hook-versions-check · claude-*-check · opencode-agents-check
+  # + check-symlinks and destroyed-symlinks (the .claude/rules/ links)
+  # + the local hooks: hook-versions-check · claude-agents-check · opencode-agents-check
 ```
 
 - **`default_install_hook_types` is what installs the commit-msg hook.** A plain
@@ -351,7 +356,7 @@ repos:
 
 ```makefile
 .PHONY: help sync hooks test lint format eval diagrams docker-build docker-run clean \
-        claude-agents claude-rules claude-gen claude-check \
+        claude-agents claude-gen claude-check claude-validate \
         opencode-agents opencode-agents-check harness-gen harness-check
 
 # Generators are stdlib-only; same interpreter as the pre-commit hooks.
@@ -361,6 +366,8 @@ PYTHON ?= python3
 PROJECT_NAME ?= $(notdir $(CURDIR))
 # Pin the Structurizr image like every other tool (replace with a real release tag).
 STRUCTURIZR_IMAGE ?= structurizr/structurizr:<pinned-tag>
+# The Claude Code release claude-validate downloads; raise it with your own `claude --version`.
+CLAUDE_VALIDATOR_VERSION ?= 2.1.358
 
 help:                ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-22s %s\n", $$1, $$2}'
@@ -403,14 +410,13 @@ docker-run:          ## Run Docker container
 claude-agents:       ## Regenerate .claude/agents/ + output-styles/ from shared prompts
 	$(PYTHON) scripts/build_claude_agents.py
 
-claude-rules:        ## Regenerate .claude/rules/*.md from .github/docs/prompts/rules/*.md
-	$(PYTHON) scripts/build_claude_rules.py
-
-claude-gen: claude-agents claude-rules  ## Regenerate every Claude Code artifact
+claude-gen: claude-agents  ## Regenerate every Claude Code artifact (rules are links)
 
 claude-check:        ## Fail if any generated Claude file is stale (CI / pre-commit)
 	$(PYTHON) scripts/build_claude_agents.py --check
-	$(PYTHON) scripts/build_claude_rules.py --check
+
+claude-validate:     ## Let Claude Code check every agent and skill header (CI; no login)
+	npx --yes @anthropic-ai/claude-code@$(CLAUDE_VALIDATOR_VERSION) plugin validate .
 
 opencode-agents:     ## Regenerate the BODY of .opencode/agents/*.md (frontmatter hand-edited)
 	$(PYTHON) scripts/build_opencode_agents.py
@@ -647,7 +653,10 @@ jobs:
         # uv run uses the version pinned in uv.lock (dev group).
         run: uv run pre-commit run --all-files --show-diff-on-failure
         # Superset of the local gate: anything a --no-verify commit slipped past lands
-        # here — including hook-versions-check and claude-agents/rules-check drift.
+        # here — including hook-versions-check and claude-agents / opencode-agents drift.
+
+      - name: Claude Code — validate agents and skills
+        run: make claude-validate
 
       - name: Lint
         run: uv run ruff check src/ tests/
@@ -690,6 +699,7 @@ jobs:
   no separate `uv python install` step.
 - Cache uv, not pip.
 - Harness drift (`make harness-check`) runs through the pre-commit step — no separate job.
+  `make claude-validate` is its own step: it needs Node, which the runner image has.
 - The eval job is a gate, not a report. See `testing-and-eval.md`.
 - **The LLM-judged gate runs in CI on synthetic data only**, the judge key a repository
   secret; real-data evals never run in CI. Without the key in CI, the gate runs via

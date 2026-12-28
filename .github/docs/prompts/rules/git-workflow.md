@@ -1,7 +1,6 @@
 ---
 description: Git branching, Conventional Commits, PR standards, review conventions, labels, versioning and gitignore policy
-globs: [".github/**/*", "CHANGELOG.md", ".gitignore"]
-alwaysApply: true
+paths: [".github/**/*", "CHANGELOG.md", ".gitignore"]
 ---
 
 # Git Workflow & Collaboration Standards

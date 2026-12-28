@@ -1,7 +1,6 @@
 ---
 description: Streamlit dashboard and AI UI patterns for portfolio projects
-globs: ["app/**/*.py", "pages/**/*.py", "**/streamlit*.py"]
-alwaysApply: false
+paths: ["app/**/*.py", "pages/**/*.py", "**/streamlit*.py"]
 ---
 
 # Streamlit Patterns (Dashboard & AI UI)

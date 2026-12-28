@@ -1,7 +1,6 @@
 ---
 description: Provenance — run manifests, report headers, append-only domain event logs, content-addressed caches and idempotency keys
-globs: ["**/provenance*.py", "**/manifest*.py", "**/cache*.py", "**/events*.py", "**/intake*.py", "runs/**", "reports/**"]
-alwaysApply: false
+paths: ["**/provenance*.py", "**/manifest*.py", "**/cache*.py", "**/events*.py", "**/intake*.py", "runs/**", "reports/**"]
 ---
 
 # Provenance — the Records That Prove a Number

@@ -1,7 +1,6 @@
 ---
 description: Core Python style, typing, docstrings, dataframe-engine policy (Polars + pandas) and error-handling standards
-globs: ["**/*.py"]
-alwaysApply: false
+paths: ["**/*.py"]
 ---
 
 # Python Core Standards

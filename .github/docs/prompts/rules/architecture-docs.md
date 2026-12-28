@@ -1,7 +1,6 @@
 ---
 description: ADRs, C4 diagrams, Structurizr DSL, and the Production/Cost/Architecture README and résumé structure
-globs: ["docs/adr/**/*.md", "*.dsl", "**/architecture.dsl", "README.md", "docs/**/*.md", "docs/diagrams/**"]
-alwaysApply: true
+paths: ["docs/adr/**/*.md", "*.dsl", "**/architecture.dsl", "README.md", "docs/**/*.md", "docs/diagrams/**"]
 ---
 
 # Architecture Documentation & Presentation

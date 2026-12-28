@@ -1,7 +1,6 @@
 ---
 description: dbt + SQL standards — engine of record, layer/naming conventions, contracts and tests, grain, money, incremental models and slim CI (Analytics Engineering, CORRECTION 54/66)
-globs: ["**/*.sql", "**/dbt_project.yml", "**/models/**/*.yml", "**/models/**/*.yaml", "**/macros/**", "**/snapshots/**", "**/seeds/**/*.yml", "**/profiles.yml"]
-alwaysApply: false
+paths: ["**/*.sql", "**/dbt_project.yml", "**/models/**/*.yml", "**/models/**/*.yaml", "**/macros/**", "**/snapshots/**", "**/seeds/**/*.yml", "**/profiles.yml"]
 ---
 
 # dbt & SQL Standards (Analytics Engineering)

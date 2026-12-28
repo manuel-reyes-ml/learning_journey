@@ -1,7 +1,6 @@
 ---
 description: CLI output with Rich — one green success line on stdout, uv-style errors on stderr, coloured traceback only with --traceback, exit codes, the error boundary, progress, colour env vars, --json
-globs: ["**/cli.py", "**/cli/**/*.py", "**/errors.py", "**/__main__.py", "**/scripts/**/*.py", "**/commands/**/*.py"]
-alwaysApply: false
+paths: ["**/cli.py", "**/cli/**/*.py", "**/errors.py", "**/__main__.py", "**/scripts/**/*.py", "**/commands/**/*.py"]
 ---
 
 # CLI Output & the Error Boundary (Rich)

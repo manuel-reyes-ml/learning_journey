@@ -1,7 +1,6 @@
 ---
 description: LLM SDK integration patterns — provider abstraction, guardrails, observability, structured outputs, agentic taxonomy
-globs: ["src/ai/**/*.py", "**/provider*.py", "**/guardrails*.py", "**/schemas*.py", "**/agent*.py"]
-alwaysApply: false
+paths: ["src/ai/**/*.py", "**/provider*.py", "**/guardrails*.py", "**/schemas*.py", "**/agent*.py"]
 ---
 
 # AI SDK Patterns (2026 Production)

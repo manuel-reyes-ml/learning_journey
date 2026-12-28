@@ -1,7 +1,6 @@
 ---
 description: Structured logging (structlog + stdlib + Rich console, JSONL file), redaction, retries (stamina), typed config (pydantic-settings), secret/PII handling
-globs: ["src/observability/**/*.py", "**/logging*.py", "**/redaction*.py", "**/settings*.py", "**/config/**/*.py", "**/retry*.py"]
-alwaysApply: false
+paths: ["src/observability/**/*.py", "**/logging*.py", "**/redaction*.py", "**/settings*.py", "**/config/**/*.py", "**/retry*.py"]
 ---
 
 # Observability, Retries & Secure Config

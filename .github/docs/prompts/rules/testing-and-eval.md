@@ -1,7 +1,6 @@
 ---
 description: pytest standards (Polars + pandas frame assertions) plus DeepEval/RAGAS evaluation-driven development
-globs: ["tests/**/*.py", "**/conftest.py", "**/eval_dataset.json", "**/eval*.py", "**/test_*.py"]
-alwaysApply: false
+paths: ["tests/**/*.py", "**/conftest.py", "**/eval_dataset.json", "**/eval*.py", "**/test_*.py"]
 ---
 
 # Testing & Evaluation

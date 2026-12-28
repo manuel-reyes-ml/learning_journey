@@ -1,6 +1,5 @@
 ---
 description: Teaching depth, interaction prefixes, stage-appropriate explanation calibration, and active-learning techniques. Load when explaining a concept, teaching a pattern, reviewing for understanding, or calibrating depth to career stage.
-alwaysApply: false
 ---
 
 # Learning Mode: AI-Assisted Skill Development
