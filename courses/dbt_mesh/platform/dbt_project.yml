@@ -24,6 +24,11 @@ models:
       +meta:
         maturity: low
 
+# Example: you add fct_new_mart.sql with no tests.
+#   - Without the evaluator: dbt build creates the table and succeeds.
+#   - With the rule set to error: the check fails up front, so no model
+#     gets built. That means the whole run stops, not just the new mart.
+#     You add the two tests, run it again, and it passes.
 checks:
   dbt_project_evaluator:
     testing:
