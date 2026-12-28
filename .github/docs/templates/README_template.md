@@ -219,7 +219,7 @@ docker build -t <repo> . && docker run --env-file .env <repo>
     adr/               # architecture decision records (0001-…)
     diagrams/          # generated Mermaid exports
     assets/demo.gif
-  scripts/             # build_claude_agents.py · build_claude_rules.py · build_opencode_agents.py · one-offs
+  scripts/             # build_claude_agents.py · build_opencode_agents.py · one-offs
   .pre-commit-config.yaml  # gitleaks · ruff · harness-drift checks
   Makefile             # one spelling per task — hooks, CI and humans call the same target
   pyproject.toml       # requires-python = ">=3.14" — the single Python declaration
