@@ -43,6 +43,11 @@ DOCS_SITE := $(CURDIR)/docs/dbt-docs
 # can't be undone there (not even by --full-refresh): to start over, delete market.duckdb.
 VENDOR_DAY ?= 1
 
+# The Claude Code release that claude-validate downloads, here and in CI. Raise it when you
+# update your own Claude Code (`claude --version`); Dependabot doesn't track it.
+# Not named CLAUDE_CODE_VERSION: some shells already export that, and it would win over ?=.
+CLAUDE_VALIDATOR_VERSION ?= 2.1.358
+
 SPELLER := courses/cs50_harvard/code/05_data_structures/speller/py_src
 CODE_PATHS := foundations scripts llm-api-smoke-test $(SPELLER)
 
@@ -51,8 +56,8 @@ CODE_PATHS := foundations scripts llm-api-smoke-test $(SPELLER)
 # A good habit is ?= for settings you can change and := for everything else.
 # Save plain = for when you really want late (lazy) evaluation.
 
-.PHONY: help sync hooks hooks-run hooks-update claude-agents claude-agents-check claude-rules \
-		claude-rules-check claude-rules-list lint format test claude-gen opencode-agents \
+.PHONY: help sync hooks hooks-run hooks-update claude-agents claude-agents-check \
+		claude-validate lint format test claude-gen opencode-agents \
 		opencode-agents-check opencode-agents-list harness-gen harness-check docker-build docker-run \
 		docker-stop docker-remove market-gen market-load market-build market-bootstrap market \
 		dbt-check market-unit market-docs market-snapshot-scenario
@@ -85,16 +90,14 @@ claude-agents:			## Regenerate .claude/agents/ and .claude/output-styles/ from s
 claude-agents-check:	## Fail if any generated agent file is stale
 	$(PYTHON) scripts/build_claude_agents.py --check
 
-claude-rules:  			## Rebuild .claude/rules/*.md from the canonical .github/docs/prompts/rules/*.md sources.
-	$(PYTHON) scripts/build_claude_rules.py
+# Claude Code skips an agent or skill whose header is not valid YAML, and the session shows
+# no error. The checks above can't see that: they compare a file with its own source.
+# This asks Claude Code itself (no login needed). CI runs the same target.
+claude-validate:		## Let Claude Code check every agent and skill header (needs Node; CI runs it too)
+	npx --yes @anthropic-ai/claude-code@$(CLAUDE_VALIDATOR_VERSION) plugin validate .
 
-claude-rules-check:		## Fail if a generated rule file is out of date or orphaned (CI / pre-commit).
-	$(PYTHON) scripts/build_claude_rules.py --check
-
-claude-rules-list:		## Show which source maps to which rule, and whether it is path-scoped.
-	$(PYTHON) scripts/build_claude_rules.py --list
-
-claude-gen: claude-agents claude-rules  ## Regenerate both harness artifacts in one step.
+# Rules need no target: .claude/rules/*.md are links to .github/docs/prompts/rules/ (ADR-0016).
+claude-gen: claude-agents	## Regenerate every Claude Code artifact
 
 # --- OpenCode harness ----------------------------------------------------------
 # OpenCode 2.x does not expand {file:...} in agent files (ADR-0001 §14), so the
@@ -111,7 +114,7 @@ opencode-agents-list:	## Show each OpenCode agent and the files its body is buil
 
 harness-gen: claude-gen opencode-agents	 ## Regenerate every harness artifact (Claude + OpenCode)
 
-harness-check: claude-agents-check claude-rules-check opencode-agents-check  ## Drift check for both harnesses (the same three checks pre-commit runs)
+harness-check: claude-agents-check opencode-agents-check  ## Drift check for both harnesses (the same two checks pre-commit runs)
 
 # --- quality -----------------------------------------------------------------
 # Paths match the `files:` scope of the ruff hooks in .pre-commit-config.yaml.
