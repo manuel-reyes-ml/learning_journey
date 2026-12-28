@@ -23,3 +23,9 @@ models:
       +access: public
       +meta:
         maturity: low
+
+checks:
+  dbt_project_evaluator:
+    testing:
+      fct_missing_primary_key_tests:
+        +severity: error # the package's rules only warn by default
