@@ -51,6 +51,11 @@ repos:
       - id: check-yaml
       - id: check-toml
       - id: check-merge-conflict
+      # .claude/rules/*.md are links to .github/docs/prompts/rules/ (ADR-0016). The first
+      # hook fails on a link whose source is gone, the second on a link that was replaced
+      # by a copy. scripts/tests/test_harness_config.py checks that every rule has one.
+      - id: check-symlinks
+      - id: destroyed-symlinks
       # The generated docs site ships a ~1.4 MB JS bundle; everything else stays capped.
       - id: check-added-large-files
         args: [--maxkb=1000]
@@ -207,19 +212,6 @@ repos:
         language: system
         pass_filenames: false
         files: ^(\.github/docs/prompts/agents/|scripts/build_claude_agents\.py|\.claude/agents/|\.claude/output-styles/)
-
-  # ---- Claude Code rules (append under `repos:` in .pre-commit-config.yaml) -----
-  # Tier A (blocking): a generated rule that drifts from its source is the same
-  # class of defect as a stale uv.lock — caught by the hook, not by review. Without
-  # this, an edited rule silently leaves Claude Code running the previous standard.
-  - repo: local
-    hooks:
-      - id: claude-rules-check
-        name: claude rules in sync with .github/docs/prompts/rules
-        entry: python3 scripts/build_claude_rules.py --check
-        language: system
-        pass_filenames: false
-        files: ^(\.github/docs/prompts/rules/|\.claude/rules/|scripts/build_claude_rules\.py)
 
   # ---------------------------------------------------------------------------
   # OpenCode harness — generated-artifact drift (ADR-0001 §14).
