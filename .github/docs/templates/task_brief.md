@@ -54,14 +54,13 @@
 If additional files must change, **stop and justify** before proceeding.
 
 ## Rules to Read First
-Read each file in full before Step 1. List only rules your session does not already load
-(OpenCode always loads `python-core`, `observability` and `project-scaffold`).
+Read each file in full before Step 1. Leave out `python-core`: OpenCode always loads it.
 
 | Rule | Why (which file in Files to Change it covers) |
 |------|-----------------------------------------------|
 | `.github/docs/prompts/rules/<rule>.md` | `path/to/file.py` — [reason] |
 
-If none apply, write: "None beyond the always-loaded rules."
+If none apply, write: "None beyond `python-core`."
 
 ## Execution Steps (in order)
 ### Step 1: [Name]
