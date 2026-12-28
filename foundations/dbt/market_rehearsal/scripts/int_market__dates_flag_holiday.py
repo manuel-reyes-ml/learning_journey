@@ -1,7 +1,7 @@
 """ """
 
 # dbt v2.0 does not run Python models yet. This was reworked as
-# an SQL model 'dim_market__dayes_flag_holiday.sql' in marts.
+# an SQL model 'dim_market__dates_flag_holiday.sql' in marts.
 
 from __future__ import annotations
 
@@ -56,7 +56,7 @@ def model(dbt: DbtObj, session: object) -> pl.DataFrame:
     return (
         dates.join(
             holiday_df,
-            left_on="dat_day",
+            left_on="date_day",
             right_on="holiday_date",
             how="left",
             validate="m:1",  # Polars raises if a holiday date repeats (would duplicate days)
