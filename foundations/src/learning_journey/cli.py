@@ -43,6 +43,7 @@ from typing import Final
 
 import structlog
 from rich.console import Console
+from rich.rule import Rule
 from rich.text import Text
 
 from learning_journey.errors import AppError, ExitCode
@@ -54,6 +55,7 @@ __all__ = [
     "out",
     "print_error",
     "run",
+    "section",
 ]
 
 
@@ -115,6 +117,15 @@ def add_observability_args(parser: argparse.ArgumentParser) -> None:
         action="store_true",
         help="On an unexpected error, also print the full traceback.",
     )
+
+
+def section(title: str, *, console: Console = out) -> None:
+    """Print a blank line, then ``==== title ====`` across the full terminal width."""
+    console.print()
+
+    # Adapts to the window: the width is read when each header prints,
+    # never hardcoded like "=" * 70.
+    console.print(Rule(Text(title, style="bold gray"), characters="=", style="dim"))
 
 
 # The rule is: accept the most general type you need, and return the most
