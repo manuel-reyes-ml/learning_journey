@@ -1,3 +1,19 @@
+-- Migrating legacy code:
+-- 1) Make a copy of the legacy file to work on new copy
+-- 2) implementing sources (from dbt source yaml files)
+-- 3) Cosmetic cleanups (lowercase, re structure clauses)
+-- 4) CTE Groupings (imports -> logical -> final CTEs -> Simple select statement)
+-- 5) Centralizing logic:
+--  - Ignoring the import CTEs, identify where the staging CTEs are. These CTEs don't
+--    conduct any joins - notate above this section of CTEs with a comment that says -- staging
+--    these are CTEs that make column renames and basic transformation from sources.
+--  - Identify where the marts CTEs are. These CTEs conduct joins - notate above this section of
+--    CTEs with a comment that says -- marts.
+--  - Remove any redundant CTEs that conduct the same transformations on the same data sets. Replace
+--    all references to any removed CTEs with the proper references. Re-referencing the CTE and field 
+--    names correctly. And Giving good names to fields that don't have a good name established.
+
+
 WITH paid_orders AS (
     SELECT
         orders.id AS order_id,
