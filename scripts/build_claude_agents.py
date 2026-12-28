@@ -31,6 +31,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 from pathlib import Path
 from typing import Final
@@ -55,12 +56,18 @@ BANNER: Final[str] = (
     "-->\n"
 )
 
+# What a header line may look like: `key:`, an indented continuation, a comment, or blank.
+HEADER_LINE: Final[re.Pattern[str]] = re.compile(r"[A-Za-z][\w-]*:(\s|$)|\s|#|$")
+
+# A `description:` too long for one line continues on the next, INDENTED by two spaces.
+# Without the indent the header is not valid YAML, and Claude Code then skips the whole
+# agent without an error (all five, 14 Sep to 27 Dec 2026 - ADR-0015).
 AGENTS: Final[dict[str, tuple[str, str]]] = {
     "security-auditor": (
         "agent",
         """name: security-auditor
 description: Audits for hardcoded secrets, exposed PII, unsafe logging and config, and
-data-boundary violations. Read-only. Use before staging any change on finance-adjacent work.
+  data-boundary violations. Read-only. Use before staging any change on finance-adjacent work.
 tools: Read, Grep, Glob, Bash
 disallowedTools: Edit, Write, NotebookEdit, WebFetch, WebSearch
 model: opus
@@ -71,7 +78,7 @@ permissionMode: plan""",
         "agent",
         """name: eval-guardian
 description: Runs the AI evaluation suite and reports scores against thresholds — RAG, agentic
-and GEval, with the raised bar for AFC and Crucible. Read and eval commands only, no edits.
+  and GEval, with the raised bar for AFC and Crucible. Read and eval commands only, no edits.
 tools: Read, Grep, Glob, Bash
 disallowedTools: Edit, Write, NotebookEdit, WebFetch, WebSearch
 model: sonnet
@@ -82,7 +89,7 @@ permissionMode: plan""",
         "agent",
         """name: pattern-scout
 description: Scouts current production-grade patterns and compares them to this codebase.
-Read-only, can fetch docs and the web. Use to find better or newer approaches.
+  Read-only, can fetch docs and the web. Use to find better or newer approaches.
 tools: Read, Grep, Glob, Bash, WebFetch, WebSearch
 disallowedTools: Edit, Write, NotebookEdit
 model: opus
@@ -93,7 +100,7 @@ permissionMode: plan""",
         "agent",
         """name: docs-sync
 description: Reviews documentation against the actual codebase to find drift, including ADRs,
-C4 diagrams and README structure. Read-only, reports but never edits.
+  C4 diagrams and README structure. Read-only, reports but never edits.
 tools: Read, Grep, Glob, Bash
 disallowedTools: Edit, Write, NotebookEdit, WebFetch, WebSearch
 model: opus
@@ -104,8 +111,8 @@ permissionMode: plan""",
         "agent",
         """name: docs-fix
 description: Updates documentation files directly — markdown, README, CHANGELOG, docs/.
-Edits docs only, never code, never ADRs, never generated diagrams.
-The writable counterpart to docs-sync.
+  Edits docs only, never code, never ADRs, never generated diagrams.
+  The writable counterpart to docs-sync.
 tools: Read, Grep, Glob, Bash, Edit, Write
 disallowedTools: WebFetch, WebSearch
 model: sonnet
@@ -118,11 +125,22 @@ hooks:
           command: python3 "${CLAUDE_PROJECT_DIR}/.claude/hooks/guard.py" docs-only
           timeout: 15""",
     ),
+    # Claude Code only: in OpenCode the same six commands run on `plan-cloud`. No shell and no
+    # edit tools, because their context scripts have already run when this agent starts.
+    "standards-reviewer": (
+        "agent",
+        """name: standards-reviewer
+description: Runs the read-only slash commands (/review, /test, /commit-msg, /pr-prep, /readme
+  and /draft-issue) against this repo's written standards. Those commands start it; don't
+  pick it for other work.
+tools: Read, Grep, Glob
+model: inherit""",
+    ),
     "learn": (
         "style",
         """name: Learn
 description: Teaching pair-programmer for Stage 1 — explains concepts, patterns and tradeoffs;
-never writes production code for me.
+  never writes production code for me.
 keep-coding-instructions: true""",
     ),
 }
@@ -133,9 +151,23 @@ keep-coding-instructions: true""",
 # =============================================================================
 
 
+def check_header(name: str, frontmatter: str) -> None:
+    """Refuse a header with a wrapped line that lost its indent.
+
+    Raises
+    ------
+    ValueError
+        If a line is not `key:`, indented, a comment or blank.
+    """
+    for line in frontmatter.splitlines():
+        if not HEADER_LINE.match(line):
+            raise ValueError(f"{name}: indent this header line by two spaces: {line!r}")
+
+
 def render(name: str) -> tuple[Path, str]:
     """Assemble one output file from its frontmatter, shared body and optional delta."""
     kind, frontmatter = AGENTS[name]
+    check_header(name, frontmatter)
     body = (PROMPTS / f"{name}.md").read_text(encoding="utf-8").rstrip()
 
     delta_path = PROMPTS / f"{name}.claude-delta.md"
