@@ -81,6 +81,13 @@ jobs:
           SKIP: dbt-check,dbt-unit-tests
         run: uv run --no-sync pre-commit run --all-files --show-diff-on-failure
 
+      # Claude Code skips an agent or skill whose header is not valid YAML, and the session
+      # shows no error. All five agents were missing that way from 14 Sep to 27 Dec 2026,
+      # while every hook above passed (ADR-0015). This asks Claude Code itself: no login, no
+      # secrets, and the runner image already has Node.
+      - name: Claude Code — validate agents and skills
+        run: make claude-validate
+
   # ---------------------------------------------------------------------------
   # One pytest invocation per workspace member, on purpose.
   #
