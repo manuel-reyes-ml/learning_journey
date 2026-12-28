@@ -143,8 +143,8 @@ def split_frontmatter(text: str, where: str) -> tuple[str, str]:
 def read_source(path: Path, *, strip_header: bool = False) -> str:
     """Read one body source, optionally dropping a rule's frontmatter header.
 
-    A rule's `description:` / `globs:` / `alwaysApply:` drive `build_claude_rules.py`;
-    inside an OpenCode prompt they are noise, so rules lose their header.
+    A rule's `description:` / `paths:` are for Claude Code, which reads the same file through
+    a link in `.claude/rules/`. In an OpenCode prompt they are noise, so rules lose them.
 
     Raises
     ------
