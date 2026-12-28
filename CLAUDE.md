@@ -61,6 +61,8 @@ asking. That is incompatible with the no-vibe-coding invariant.
 - Leave `allowDangerouslySkipPermissions` at `false`. Permanently.
 - Plan → review → Manual is the loop. `Edit automatically` and `Auto` are not used
   in this repo.
+- **Switch to Manual before `/task-brief`.** It saves the brief to `.github/plans/`, and
+  plan mode refuses every write, whatever `settings.json` allows.
 
 ### Where enforcement actually lives
 
@@ -92,12 +94,20 @@ matches — only `Read(path)` and `Edit(path)` rules do — so the file uses `Ed
 
 ### Rules inside subagents and skills
 
-A path-scoped rule in `.claude/rules/` loads only when the agent **opens** a matching
-file, so an audit that reads a `git diff` may load none. That is why
-`security-auditor`, `eval-guardian` and `pattern-scout` Read their rule files at the
-start (see their `*.claude-delta.md`), the `learn` style Reads
-`.github/docs/prompts/rules/learning-mode.md`, and `/review` Reads the rules whose globs match the
-changed files.
+`.claude/rules/*.md` are links to `.github/docs/prompts/rules/` (ADR-0016): edit the source,
+there is nothing to regenerate. A rule loads only when the agent **opens** a file that its
+`paths:` match, so some work has to Read its rules by hand:
+
+- **A plan** can start before any file is open. Read the matching rules first (the table in
+  `AGENTS.md`).
+- **An audit of a `git diff`** may open none of the files. `security-auditor`,
+  `eval-guardian` and `pattern-scout` Read their rules at the start (see their
+  `*.claude-delta.md`), and `/review` Reads the rules whose `paths:` match the changed files.
+- **The `learn` style** Reads `.github/docs/prompts/rules/learning-mode.md`, which has no link.
+
+`/review`, `/test`, `/commit-msg`, `/pr-prep`, `/readme` and `/draft-issue` run on the
+`standards-reviewer` agent. Never point a command at the built-in `Plan` or `Explore`: they
+start without `AGENTS.md` and without this file (ADR-0015).
 
 ### Session hygiene
 
@@ -107,22 +117,13 @@ changed files.
 - `/usage` breaks consumption down per skill, subagent and MCP server. Forked skills
   and subagents each get their own context window, so a subagent-heavy session costs
   materially more of the same subscription window that claude.ai chat draws on.
-- Run `/memory` if a rule is not being honoured — it shows which instruction files
-  actually loaded, in what order.
+- If a rule is not being honoured, check that it loaded. Under a file read, Claude Code
+  prints `Loaded .github/docs/prompts/rules/<rule>.md`. `/memory` and `/context` list only the
+  files that load at the start, never a path-scoped rule.
 
-### Model ladder used in this repo
+### Models
 
-| Tier | Model | Used for |
-|---|---|---|
-| Mechanical | `haiku` | `/commit-msg` — deterministic shape, no judgement |
-| Judgement | `sonnet` | `/review`, `/test`, `/eval`, `/labels`, `/readme`, `/pr-prep`, `/draft-issue`, `/task-brief`; the `security-auditor`, `eval-guardian`, `docs-sync` and `docs-fix` agents |
-| Architecture | `opus` | `pattern-scout` only — research plus a standard-change recommendation |
-
-The table lists what the files set today (`model:` in `.claude/skills/*/SKILL.md` and
-the `AGENTS` table in `scripts/build_claude_agents.py`). This ladder is a **decision with
-a rejected alternative** (flat `sonnet` everywhere), recorded in
-[ADR-0002](docs/adr/0002-claude-code-model-ladder.md). ⚠️ ADR-0002 §2 still puts
-`docs-sync` and `docs-fix` on Haiku and has the skills inherit; the files have moved on,
-so the record needs an amending ADR. The reasoning mirrors CORRECTION 39 §7: the output
-that every later step depends on gets the stronger model; volume is low enough that the
-cheaper tier buys nothing.
+Each command sets its `model:` and `effort:` in `.claude/skills/<name>/SKILL.md`, and each
+agent in the `AGENTS` table of `scripts/build_claude_agents.py`. There is no list here, because
+the last one drifted. [ADR-0002](docs/adr/0002-claude-code-model-ladder.md) holds the
+reasoning; several models have changed since, so it still needs an amending record.
