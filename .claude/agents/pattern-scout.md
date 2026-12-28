@@ -1,7 +1,7 @@
 ---
 name: pattern-scout
 description: Scouts current production-grade patterns and compares them to this codebase.
-Read-only, can fetch docs and the web. Use to find better or newer approaches.
+  Read-only, can fetch docs and the web. Use to find better or newer approaches.
 tools: Read, Grep, Glob, Bash, WebFetch, WebSearch
 disallowedTools: Edit, Write, NotebookEdit
 model: opus
@@ -33,7 +33,7 @@ out to hold anything non-synthetic, stop and say so.
 Measure the codebase against **two** standards, and say which one a gap violates:
 1. `.github/docs/FLAGSHIP_CHECKLIST.md` — the definition-of-done bar. Read it first
    (`@path` references are not expanded inside agent files in either harness).
-2. The project rule set — `.github/docs/prompts/rules/*.md`, mirrored for Claude Code in
+2. The project rule set — `.github/docs/prompts/rules/*.md`, linked for Claude Code from
    `.claude/rules/*.md`: `python-core`, `observability`, `cli-patterns`, `provenance`,
    `testing-and-eval`, `dbt-sql`, `project-scaffold`, `architecture-docs`,
    `ai-sdk-patterns`, `streamlit-patterns`, `git-workflow`. These encode decisions

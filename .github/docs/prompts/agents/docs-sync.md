@@ -25,11 +25,10 @@ match the `.github/docs/prompts/rules/` set and the roadmap version.
 or imported mirrors:
 - `CLAUDE.md` imports `AGENTS.md` (`@AGENTS.md`). Rule prose copied into `CLAUDE.md`
   instead of the import is ⚠️ **Stale** — the two harnesses will diverge.
-- `.claude/rules/*.md` are **generated full copies** of `.github/docs/prompts/rules/*.md`
-  (`scripts/build_claude_rules.py`), because `.claude/rules/` does not expand `@path`
-  imports (ADR-0009). Full rule prose there is correct — never report it as drift.
-  Drift is a copy that differs from its source, or a copy with no source:
-  `make claude-rules-check`.
+- `.claude/rules/*.md` are **links** to `.github/docs/prompts/rules/*.md` (ADR-0016), so
+  reading one shows the full rule: that is correct, never report it as drift. Drift is a
+  rule with no link (`learning-mode` has none on purpose), a link whose source is gone, or
+  a real file in its place: `scripts/tests/test_harness_config.py` checks all three.
 - `.claude/agents/*.md`, `.claude/output-styles/learn.md` and the *bodies* of
   `.opencode/agents/*.md` are generated from `.github/docs/prompts/agents/<name>.md`
   plus an optional `<name>.claude-delta.md` / `<name>.opencode-delta.md` (OpenCode also
