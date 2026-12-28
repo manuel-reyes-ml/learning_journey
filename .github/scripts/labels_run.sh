@@ -18,7 +18,7 @@ else
 fi
 echo
 echo "===== LABELS NOW ON THE REPO ====="
-gh label list --limit 100 2>&1 || echo "(gh label list unavailable)"
+gh label list --limit 100 ${TARGET:+--repo "$TARGET"} 2>&1 || echo "(gh label list unavailable)"
 echo
 echo "===== REGENERATED REFERENCE (first 25 lines) ====="
 head -25 .github/docs/project_labels.md 2>/dev/null \
