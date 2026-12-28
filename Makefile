@@ -92,9 +92,11 @@ claude-agents-check:	## Fail if any generated agent file is stale
 
 # Claude Code skips an agent or skill whose header is not valid YAML, and the session shows
 # no error. The checks above can't see that: they compare a file with its own source.
-# This asks Claude Code itself (no login needed). CI runs the same target.
-claude-validate:		## Let Claude Code check every agent and skill header (needs Node; CI runs it too)
-	npx --yes @anthropic-ai/claude-code@$(CLAUDE_VALIDATOR_VERSION) plugin validate .
+# This asks Claude Code itself (no login needed) confirms that it can read the header (the lines
+# between the --- marks) of each agent and skill. CI runs the same target.
+claude-validate:		## Let Claude Code check every agent and skill header (CI runs it too)
+	@if command -v claude >/dev/null; then claude plugin validate .; \
+	else npx --yes @anthropic-ai/claude-code@$(CLAUDE_VALIDATOR_VERSION) plugin validate .; fi
 
 # Rules need no target: .claude/rules/*.md are links to .github/docs/prompts/rules/ (ADR-0016).
 claude-gen: claude-agents	## Regenerate every Claude Code artifact
