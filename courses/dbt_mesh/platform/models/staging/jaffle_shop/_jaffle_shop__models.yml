@@ -76,7 +76,11 @@ models:
       - name: subtotal
         description: "Subtotal amount per order ID."
         data_type: double
-        data_tests: [not_null]
+        data_tests:
+          - not_null
+          - average_dollars_spent_greater_than_one:
+              arguments:
+                group_by_column: customer_id
       - name: tax_paid
         description: "Tax paid amount per order ID."
         data_type: double
