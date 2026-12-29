@@ -38,6 +38,18 @@ def _header(path: Path) -> list[str]:
 def _opencode_config() -> dict[str, Any]:
     """Read opencode.jsonc: drop the `//` comments, keep the ones inside strings."""
     text = (ROOT / "opencode.jsonc").read_text(encoding="utf-8")
+
+    # The lambda gets one re.Match object per hit, and it's called again for each hit. On that
+    # object, match[0] holds the full text found, while match[1] holds only what the first
+    # capturing parentheses caught.
+    #
+    # Your pattern has two alternatives, and only the first has a capturing group:
+    #   - ("(?:\\.|[^"\\])*") matches a quoted string and saves it in group 1. The (?:...)
+    #     inside is non-capturing, so it doesn't count as a group.
+    #   - //[^\n]* matches a comment up to the end of the line. Nothing is captured,
+    #     so match[1] is None.
+    # So match[1] or "" means: if it's a string, put it back unchanged; if it's a comment,
+    # replace it with nothing.
     plain = re.sub(r'("(?:\\.|[^"\\])*")|//[^\n]*', lambda match: match[1] or "", text)
     config: dict[str, Any] = json.loads(plain)
     return config
@@ -92,6 +104,9 @@ def test_every_hard_stop_of_a_builder_is_also_a_policy(agent: str) -> None:
         if rule["effect"] != "deny":
             continue
         example = f"{rule['action']}:{rule['resource'].replace('*', 'x')}"
+
+        # p["resource"] holds a pattern, not a fixed name. == only matches identical text,
+        # while fnmatchcase() understands wildcards, so one policy can cover many resources.
         matches = [p for p in config["policies"] if fnmatchcase(example, p["resource"])]
         assert matches, f"no policy covers {example}"
         assert matches[-1]["effect"] == "deny", f"a later policy lifts {example}"
