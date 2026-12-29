@@ -16,8 +16,11 @@ models:
         description: "Foreign key. One unique ID per order/row."
         data_type: varchar
         data_tests:
+          # unique and not_null only look inside your model.
           - unique
           - not_null
+          # The cardinality_equality test checks that this model has exactly the same
+          # customers as stg_orders: nothing lost, added, duplicated.
           - dbt_utils.cardinality_equality:
               name: _int_jaffle_shop__orders_cardinality_equality_order_id
               arguments:
