@@ -27,7 +27,14 @@ models:
       - name: order_total
         description: "Total amount per order ID."
         data_type: double
-        data_tests: [not_null]
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              name: _int_jaffle_shop__orders_zero_or_positive_order_total
+              arguments:
+                min_value: 0 # inclusive by default, so 0 is allowed
+              config:
+                where: "order_id is not null"
       - name: tax_paid
         description: "Tax paid amount per order ID."
         data_type: double
