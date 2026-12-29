@@ -1,4 +1,4 @@
-""" """
+"""Tests for the harness files that fail without a message: headers, rule links, hard stops."""
 
 from __future__ import annotations
 
