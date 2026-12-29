@@ -15,7 +15,14 @@ models:
       - name: order_id
         description: "Foreign key. One unique ID per order/row."
         data_type: varchar
-        data_tests: [unique, not_null]
+        data_tests:
+          - unique
+          - not_null
+          - dbt_utils.cardinality_equality:
+              name: _int_jaffle_shop__orders_cardinality_equality_order_id
+              arguments:
+                field: order_id
+                to: ref('stg_jaffle_shop__orders')
       - name: location_id
         description: "Foreign key for store ID from orders stg model."
         data_type: varchar
