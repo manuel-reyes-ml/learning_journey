@@ -28,6 +28,11 @@ SCRIPT: Final[re.Pattern[str]] = re.compile(
     r"bash (?P<path>\.github/scripts/\w+\.sh)(?: \$ARGUMENTS)?"
 )
 
+# fullmatch(): the whole text must fit, with nothing extra. - Match or None
+# match(): the text must start with it; anything can follow. - Match or None
+# search(): it can be anywhere; you get the first one. - First Match or None
+# findall(): it can be anywhere; you get all of them. - List([] if none)
+
 
 def _texts(command: str) -> dict[str, str]:
     """Return both wrappers of one command, by harness."""
