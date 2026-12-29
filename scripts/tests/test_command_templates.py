@@ -1,4 +1,9 @@
-""" """
+"""Tests for the slash-command wrappers in `.claude/skills/` and `.opencode/commands/`.
+
+Each command has one shared body and a thin wrapper per harness (ADR-0003). A wrapper with a
+mistake raises no error: the model just starts with less than it should. These tests need no
+model and no network.
+"""
 
 from __future__ import annotations
 
