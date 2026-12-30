@@ -23,7 +23,13 @@ sources:
         columns:
           - name: id
             description: "Surrogate key. One unique ID per customer."
-            data_tests: [unique, not_null]
+            data_tests:
+              - unique:
+                  config:
+                    severity: error
+                    error_if: "> 100"
+                    warn_if: "> 10"
+              - not_null
           - name: name
             description: "Given name + last name of customer per row."
             data_tests: [not_null]
