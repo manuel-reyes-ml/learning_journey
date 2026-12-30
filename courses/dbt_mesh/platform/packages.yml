@@ -4,3 +4,6 @@ packages:
 
   - package: dbt-labs/dbt_project_evaluator
     version: 2.0.3
+
+  - package: metaplane/dbt_expectations
+    version: 0.10.10
