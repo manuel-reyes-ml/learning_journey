@@ -9,10 +9,10 @@ models:
       contract:
         enforced: true
     data_tests:
-      - unique:
+      - dbt_utils.unique_combination_of_columns:
           name: fct_jaffle_shop__orders_one_unique_order_per_customer_ordered_at
           arguments:
-            column_name: "order_id || '|' || customer_id || '|' || ordered_at"
+            combination_of_columns: [order_id, customer_id, ordered_at]
     columns:
       - name: order_id
         description: "Primeray key -> foreign. One unique ID per order/row."
@@ -32,7 +32,14 @@ models:
       - name: order_total
         description: "Total amount per order ID."
         data_type: double
-        data_tests: [not_null]
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              name: fct_finance__orders_zero_or_positive_order_total
+              arguments:
+                min_value: 0 # inclusive by default, so 0 is allowed
+              config:
+                where: "order_id is not null"
       - name: tax_paid
         description: "Tax paid amount per order ID."
         data_type: double
@@ -168,7 +175,14 @@ models:
       - name: order_total
         description: "Total amount per order ID."
         data_type: double
-        data_tests: [not_null]
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              name: fct_finance__order_items_zero_or_positive_order_total
+              arguments:
+                min_value: 0 # inclusive by default, so 0 is allowed
+              config:
+                where: "order_id is not null"
       - name: tax_paid
         description: "Tax paid amount per order ID."
         data_type: double
