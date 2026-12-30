@@ -207,3 +207,46 @@ models:
         description: "Timestamp of the date the store was opened."
         data_type: timestamp
         data_tests: [not_null]
+
+  - name: fct_finance__location_revenue
+    description: "Aggregated total_revenue per location and customer."
+    config:
+      group: finance
+      contract:
+        enforced: true
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          name: fct_finance__location_revenue_unique_location_customer_ids_per_row
+          arguments:
+            combination_of_columns: [location_id, customer_id]
+    columns:
+      - name: location_id
+        description: "Location id is unique per location."
+        data_type: varchar
+        data_tests: [not_null]
+      - name: customer_id
+        description: "Unique customer id per customer, and per grouped row."
+        data_type: varchar
+        data_tests: [not_null]
+      - name: location_name
+        description: "Location name where store is located at."
+        data_type: varchar
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_jaffle_shop__locations')
+                field: location_name
+      - name: customer_name
+        description: "Customer name from customers staging model."
+        data_type: varchar
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_jaffle_shop__customers')
+                field: customer_name
+      - name: total_revenue
+        description: "Aggregated revenue per location and customer."
+        data_type: double
+        data_tests: [not_null]
