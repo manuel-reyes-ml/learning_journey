@@ -78,6 +78,7 @@ models:
         data_type: double
         data_tests:
           - not_null
+          - total_payment_amount_is_positive
           - average_dollars_spent_greater_than_one:
               arguments:
                 group_by_column: customer_id
