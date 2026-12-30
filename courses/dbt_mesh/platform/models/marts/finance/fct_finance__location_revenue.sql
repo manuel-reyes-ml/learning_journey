@@ -8,7 +8,7 @@ agg as (
         customer_id,
         location_name,
         customer_name,
-        sum(order_total) as total_revenue
+        round(sum(order_total), 2) as total_revenue
     from orders
     group by 1, 2, 3, 4
     order by 5 desc
