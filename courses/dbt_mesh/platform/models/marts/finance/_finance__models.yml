@@ -249,4 +249,9 @@ models:
       - name: total_revenue
         description: "Aggregated revenue per location and customer."
         data_type: double
-        data_tests: [not_null]
+        data_tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_increasing:
+              name: fct_finance__location_revenue_values_are_increasing
+              arguments:
+                strictly: false
