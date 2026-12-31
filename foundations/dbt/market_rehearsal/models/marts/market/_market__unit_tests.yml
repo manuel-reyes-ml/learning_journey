@@ -10,6 +10,11 @@
 # dbt recommends unit tests for complex SQL logic: regex, date math, window
 # functions, case when with many branches, and for high-criticality models.
 # -----------------------------------------------------------------------------
+
+# Mock inputs and outputs can be configured in the following format:
+#   - dictionary: inline within the YAML file
+#   - CSV: for larger or more complex data - inline or a separate file
+#   - SQL: inline within the YAML file or as a separate file
 unit_tests:
   - name: fct_market__event_entries_picks_first_session_after_acceptance
     description: "After-close, exactly-at-open, pre-market and no-later-session cases."
