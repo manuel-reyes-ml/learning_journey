@@ -1,0 +1,14 @@
+exposures:
+  - name: revenue_data
+    label: revenue_data
+    type: notebook
+    maturity: high
+    url: https://tinyurl.com/jaffle-shop-reporting
+    description: "Exposure for revenue data."
+    depends_on:
+      - ref('fct_finance__location_revenue')
+      - metric('total_revenue')
+      - metric('total_tax_paid')
+    owner:
+      name: Manuel Reyes
+      email: data@jaffleshop.com
