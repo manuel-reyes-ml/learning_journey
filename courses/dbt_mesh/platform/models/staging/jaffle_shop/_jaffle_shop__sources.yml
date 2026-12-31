@@ -165,6 +165,7 @@ sources:
               - accepted_values:
                   arguments:
                     values: [true, false]
+                    quote: false # same level as values
           - name: sku
             description: "Foreign key from products table."
             data_tests:
