@@ -72,6 +72,7 @@ models:
           - accepted_values:
               arguments:
                 values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+                quote: false
       - name: ordered_day
         description: "Populate day from ordered_at. Using date_part()."
         data_type: bigint
@@ -113,6 +114,7 @@ models:
                     30,
                     31,
                   ]
+                quote: false
       - name: ordered_year
         description: "Populate year from ordered_at. Using date_part()."
         data_type: bigint
@@ -121,6 +123,7 @@ models:
           - accepted_values:
               arguments:
                 values: [2016]
+                quote: false
     versions: # Add versioning section defining each version and listing changes to contract
       - v: 1
         deprecation_date: 2027-01-01
