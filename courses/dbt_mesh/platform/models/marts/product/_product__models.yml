@@ -38,6 +38,7 @@ models:
           - accepted_values:
               arguments:
                 values: [true, false]
+                quote: false
       - name: is_drink_item
         description: "Identify if the item is food or beverage. True or False allow only"
         data_type: boolean
@@ -46,6 +47,7 @@ models:
           - accepted_values:
               arguments:
                 values: [true, false]
+                quote: false
       - name: supply_cost
         description: "Total cost of supplies for a single product."
         data_type: double
