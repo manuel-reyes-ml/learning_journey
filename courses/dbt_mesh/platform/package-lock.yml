@@ -1,8 +1,14 @@
 packages:
+- package: godatadriven/dbt_date
+  name: dbt_date
+  version: 0.21.0
+- package: metaplane/dbt_expectations
+  name: dbt_expectations
+  version: 0.10.10
 - package: dbt-labs/dbt_project_evaluator
   name: dbt_project_evaluator
   version: 2.0.3
 - package: dbt-labs/dbt_utils
   name: dbt_utils
   version: 1.4.2
-sha1_hash: 4a06064e40bc46c37c6a115df5d47894fb0beb36
+sha1_hash: 2a9bd3c8904fc26872820c486525d2d74e635809
