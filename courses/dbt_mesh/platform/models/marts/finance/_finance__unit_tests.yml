@@ -1,0 +1,43 @@
+unit_tests:
+  - name: fct_finance__location_revenue_tax_rate_calculation
+    description: "Evaluate that tax rate calculation is correct."
+    model: fct_finance__location_revenue
+    given:
+      - input: ref('int_jaffle_shop__orders')
+        format: dict
+        rows:
+          - {
+              location_name: Philadelphia,
+              customer_name: Alex Karp,
+              order_total: 7.42,
+              tax_paid: 0.42,
+            }
+          - {
+              location_name: Philadelphia,
+              customer_name: John Doe,
+              order_total: 7.42,
+              tax_paid: 0.42,
+            }
+          - {
+              location_name: Philadelphia,
+              customer_name: John Doe,
+              order_total: 7.42,
+              tax_paid: 0.42,
+            }
+    expect:
+      format: dict
+      rows:
+        - {
+            location_name: Philadelphia,
+            customer_name: John Doe,
+            total_revenue: 14.84,
+            total_tax_paid: 0.84,
+            tax_rate: 0.06,
+          }
+        - {
+            location_name: Philadelphia,
+            customer_name: Alex Karp,
+            total_revenue: 7.42,
+            total_tax_paid: 0.42,
+            tax_rate: 0.06,
+          }
