@@ -255,3 +255,11 @@ models:
               name: fct_finance__location_revenue_values_are_increasing
               arguments:
                 strictly: false
+      - name: total_tax_paid
+        description: "Aggregated tax paid per location and customer."
+        data_type: double
+        data_tests: [not_null]
+      - name: tax_rate
+        description: "Tax rate calculated by dividing total_tax_paid over total_revenue."
+        data_type: double
+        data_tests: [not_null]
