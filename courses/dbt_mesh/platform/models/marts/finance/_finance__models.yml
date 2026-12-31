@@ -69,10 +69,12 @@ models:
         data_type: bigint
         data_tests:
           - not_null
+          # By default, dbt puts quotes around accepted values. Your [true, false] compiles
+          # to IN ('True','False'), and [2016] compiles to IN ('2016').
           - accepted_values:
               arguments:
                 values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
-                quote: false
+                quote: false # same level as values
       - name: ordered_day
         description: "Populate day from ordered_at. Using date_part()."
         data_type: bigint
