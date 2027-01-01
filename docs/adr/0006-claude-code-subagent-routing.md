@@ -1,6 +1,7 @@
 # ADR-0006 — Claude Code skills route to `Plan`, not `Explore`, whenever they judge against project standards
 
-- **Status:** Proposed
+- **Status:** Proposed — **superseded by ADR-0015** (2026-12-27: `Plan` does not load the
+  project's instruction files, so the judged commands run on a custom agent)
 - **Date:** 2026-09-04
 - **Deciders:** Manuel Reyes
 - **Related:** ADR-0003 (command context loading), ADR-0004 (plan artifact ownership), ADR-0005 (command shell trust boundary)
