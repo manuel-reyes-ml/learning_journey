@@ -1,6 +1,7 @@
 # ADR-0009 — `.claude/rules/` files are generated from `.cursor/rules/`, not imported
 
-- **Status:** Proposed
+- **Status:** Proposed — **superseded by ADR-0016** (2026-12-27: the rules are linked, and all
+  of them load by path)
 - **Date:** 2026-09-22
 - **Deciders:** Manuel Reyes
 - **Related:** ADR-0003 (command context loading), ADR-0007 (per-harness mechanisms)
