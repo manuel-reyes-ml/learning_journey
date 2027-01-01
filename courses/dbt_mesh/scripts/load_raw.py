@@ -728,28 +728,35 @@ def render_report(report: LoadReport, fetches: tuple[FileFetch, ...]) -> None:
     report : LoadReport
         The result of `load_all`.
     """
-    cli.out.print(
-        Text.assemble(
-            ("[succeeded] ", "bold green"),
-            (
-                f"Loaded {len(report.tables)} "
-                f"tables into {report.db_path.name} "
-                f"in {report.duration_s:.2f}s (storage {report.storage_version})",
-                "green",
-            ),
-        ),
-    )
-
-    for t in report.tables:
-        cli.out.print(
-            f"    [bold green]Loaded[/]  {t.schema}.{t.table}, rows: {t.rows:,}", soft_wrap=True
-        )
-
+    cli.section("Downloaded and Cached")
     downloaded = sum(f.downloaded for f in fetches)
     cli.out.print(
-        Text(
-            f"({downloaded} downloaded), {len(fetches) - downloaded} cached",
-            style="bold cyan",
+        Text.assemble(
+            ("Downloaded ", "bold cyan"),
+            (f"{downloaded} files"),
+        ),
+        soft_wrap=True,
+    )
+    cli.out.print(
+        Text.assemble(
+            ("Cached ", "bold cyan"),
+            (f"{len(fetches) - downloaded} files"),
+        ),
+        soft_wrap=True,
+    )
+
+    cli.section("Tables")
+    for t in report.tables:
+        cli.out.print(
+            f"[bold green]Loaded[/]  {t.schema}.{t.table}, rows: {t.rows:,}", soft_wrap=True
+        )
+
+    cli.section("Execution Summary")
+    cli.out.print(
+        Text.assemble(
+            ("[Succeeded] >> ", "bold green"),
+            (f"Loaded {len(report.tables)} tables into {report.db_path.name} "),
+            (f"[{report.duration_s:.2f}s] (storage {report.storage_version})", "dim"),
         ),
         soft_wrap=True,
     )
@@ -851,6 +858,8 @@ def main(argv: list[str] | None = None) -> int:
         offline=ns.offline,
         durable=ns.durable,
     )
+
+    cli.out.print(Text.assemble(("Command ", "bold green"), COMMAND))
 
     # partial(func, *args, **kwargs) returns a new function with some arguments
     # already filled in. Calling it later calls func with those saved arguments
