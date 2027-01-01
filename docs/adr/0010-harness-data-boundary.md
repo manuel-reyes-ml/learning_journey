@@ -8,6 +8,10 @@
   ADR-0012 (the run-time rule for project code) ·
   roadmap CORRECTION 67 (supersedes C41 §5, C41 §7 and C42 §7)
 
+> **Amended by ADR-0014 (2026-12-27):** decision 2 did not hold for OpenCode's built-in
+> `explore` and `general`, which run on their own permissions. The shell and edit denies now
+> also sit in `policies`, which every agent obeys. OpenCode's `grep` tool is still not covered.
+
 ## Context
 
 Until November 2026 the privacy boundary for the agent harnesses rested on a local
