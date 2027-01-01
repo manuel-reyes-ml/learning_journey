@@ -181,8 +181,9 @@ def print_error(
       found:    ticker, date
     hint: Regenerate the seed files, then rerun this loader.
     """
+    section("Errors and Warnings", console=err)
     label = f"error[{code}]" if code else "[error]"
-    err.print(Text.assemble((label, "bold red"), ": ", (scrub(message), "red")), soft_wrap=True)
+    err.print(Text.assemble((f"{label} >> ", "bold red"), (scrub(message), "red")), soft_wrap=True)
     if details:
         width = max(len(key) for key in details) + 1
         for key, value in details.items():
@@ -191,9 +192,9 @@ def print_error(
                 soft_wrap=True,
             )
     if hint:
-        err.print(Text.assemble(" ", ("hint", "bold cyan"), ": ", scrub(hint)), soft_wrap=True)
+        err.print(Text.assemble(" ", ("HINT >> ", "bold cyan"), scrub(hint)), soft_wrap=True)
     if note:
-        err.print(Text.assemble(" ", ("note", "bold"), ": ", scrub(note)), soft_wrap=True)
+        err.print(Text.assemble(" ", ("NOTE >> ", "bold"), scrub(note)), soft_wrap=True)
 
 
 def run(
@@ -310,6 +311,7 @@ def run(
             if show_traceback:
                 # Coloured Rich traceback, built from a scrubbed trace: print_exception()
                 # would print the exception message raw. Locals are never printed.
+                section("Traceback", console=err)
                 err.print(scrubbed_traceback(exc, width=err.width))
             return ExitCode.FAILURE
 
