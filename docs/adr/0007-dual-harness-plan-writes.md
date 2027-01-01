@@ -15,6 +15,12 @@
 > dual-harness plan writes · 0008 local-planner fitness · 0009 generated Claude rules.
 > References inside these records were updated to those numbers.
 
+> **Additive note 2026-12-27:** two facts below have changed. Claude Code matches only
+> `Edit(path)` rules for writes, so `settings.json` allows `Edit(./.github/plans/**)`, not the
+> `Write(...)` form. And since Claude Code 2.1.136 plan mode refuses the write even with that
+> rule (checked on 2.1.358: refused in plan mode, saved without a prompt in Manual). Sessions
+> start in plan mode here, so switch to Manual before `/task-brief`.
+
 ## Context
 
 ADR-0004 assigned the plan-artifact write to OpenCode alone, on the grounds that OpenCode's permission model is a versioned glob that either matches or does not, while Claude Code's depends on `context: fork` + `agent:` — a path with open defects against
