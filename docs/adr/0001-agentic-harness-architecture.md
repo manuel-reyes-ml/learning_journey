@@ -8,6 +8,9 @@
 > **Amended by ADR-0013 (2026-12-04):** Cursor is retired. The rule sources that §3 and §11
 > call `.cursor/rules/*.mdc` now live in `.github/docs/prompts/rules/*.md`.
 
+> **Amended by ADR-0014 (2026-12-27):** §14 lists `explore` as a read-only subagent. It had an
+> open shell until that record removed it; the hard stops now also sit in `policies`.
+
 **Roadmap:** v10.0, CORRECTIONS 39–41 · **Deciders:** Manuel Reyes
 **Review gate:** one full billing cycle (see §8)
 
