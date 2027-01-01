@@ -352,8 +352,10 @@ the release it points to:
 rev: 44b5042edab9382aba712eed4f9c7bab7a3d6a3e  # frozen: v0.17.0
 ```
 
-`repo: local` hooks (the `claude-agents-check` / `claude-rules-check`
+`repo: local` hooks (the `claude-agents-check` / `opencode-agents-check`
 generators) have no `rev:`; they run your own scripts and are never updated.
+`CLAUDE_VALIDATOR_VERSION` in the `Makefile` is not a hook either: raise it by
+hand when you update Claude Code.
 
 **Run it after §7a–§7e and `uv self update`, so it can be compared against the
 new lock:**
